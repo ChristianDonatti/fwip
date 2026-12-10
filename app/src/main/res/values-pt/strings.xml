@@ -1090,4 +1090,6 @@
     <string name="ereader_page_down">Próxima página</string>
     <string name="ereader_start_panels">Abrir as HQs quadro a quadro</string>
     <string name="ereader_start_panels_hint">Numa tela pequena a página inteira fica miúda: cada quadro ocupa a tela.</string>
+    <string name="news_ereader">Feito para e-readers</string>
+    <string name="news_ereader_text">Em e-readers com Android (Bigme, BOOX, PocketBook e outros) o Fwip agora percebe a tela de tinta: nada se mexe, as páginas coloridas ganham cor mais forte, as em preto e branco saem num cinza limpo, a tela é limpa a cada tantas páginas e as teclas de volume viram as páginas.</string>
 </resources>

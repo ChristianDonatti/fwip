@@ -1091,4 +1091,6 @@
     <string name="ereader_page_down">Next page</string>
     <string name="ereader_start_panels">Open comics panel by panel</string>
     <string name="ereader_start_panels_hint">On a small screen a whole page is tiny: each panel fills the screen instead.</string>
+    <string name="news_ereader">Made for e-readers</string>
+    <string name="news_ereader_text">On Android e-readers (Bigme, BOOX, PocketBook and others) Fwip now notices the e-ink screen: nothing moves, colour pages get stronger colour, black and white pages come out in clean grey, the screen is cleaned every few pages and the volume keys turn pages.</string>
 </resources>
