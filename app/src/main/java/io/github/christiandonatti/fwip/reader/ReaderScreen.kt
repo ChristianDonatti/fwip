@@ -229,7 +229,7 @@ private fun Reader(
     val reduceMotion = remember { io.github.christiandonatti.fwip.ui.A11y.reduceMotion(a11yContext) }
     // The 3D book: the comic lies in a place, as a book with boards and pages that curl.
     val books3d = remember { io.github.christiandonatti.fwip.book.BookSettings.get(context) }
-    val in3d = settings.comic3d && !scroll
+    val in3d = settings.comic3d && !scroll && !io.github.christiandonatti.fwip.ui.EReader.active
     val turnStyle = when {
         reduceMotion && settings.turnStyle != TurnStyle.Scroll -> TurnStyle.Instant
         in3d -> TurnStyle.Curl
@@ -275,7 +275,10 @@ private fun Reader(
     val view: ComicSource = remember(source, pageMap) { if (pageMap.identity) source else SplitSource(source, pageMap) }
     val shownWide = if (pageMap.identity) wide else emptySet()
 
-    val filters = PageFilters(settings.fixColors, settings.denoise, settings.sharpness, light.ink)
+    val filters = PageFilters(
+        settings.fixColors, settings.denoise, settings.sharpness, light.ink,
+        eink = if (io.github.christiandonatti.fwip.ui.EReader.active) io.github.christiandonatti.fwip.ui.EReader.pages else io.github.christiandonatti.fwip.ui.EReader.Pages.Off,
+    )
     val cache = remember(view, settings.cropMargins, filters) { PageCache(view, settings.cropMargins, PageCache.budgetFor(context), filters) }
     DisposableEffect(cache) { onDispose { cache.clear() } }
 
@@ -324,7 +327,10 @@ private fun Reader(
         var showEnd by remember { mutableStateOf(false) }
 
         // ---------- Guided reading: panel by panel, or balloon by balloon ----------
-        var guide by rememberSaveable { mutableStateOf<GuideKind?>(null) }
+        var guide by rememberSaveable {
+            val ereader = io.github.christiandonatti.fwip.ui.EReader
+            mutableStateOf<GuideKind?>(if (ereader.active && ereader.startPanels && !scroll) GuideKind.Panels else null)
+        }
         LaunchedEffect(scroll) { if (scroll) guide = null }
         var stop by remember { mutableIntStateOf(-1) }
         var pending by remember { mutableStateOf<PendingStop?>(null) }
@@ -654,7 +660,8 @@ private fun Reader(
         // Front light over the pages: warmth, the veil below the minimum, the matte e-ink film
         // (the controls stay true to colour).
         ReadingLightLayer(light)
-        InkFlash(spread, light.inkFlash)
+        val ereader = io.github.christiandonatti.fwip.ui.EReader
+        if (ereader.active && ereader.flashEvery > 0) InkFlash(spread / ereader.flashEvery, true) else InkFlash(spread, light.inkFlash)
         if (!chrome) ReadingStatus(light.showClock, light.showBattery)
 
         // Spotlight on the panel or balloon being read.

@@ -60,4 +60,34 @@ class PageFiltersTest {
         assertEquals(listOf(0, 0, 2, 1, 0, 0), (0 until manga.count).map(manga::half))
         assertTrue(PageMap(3, emptySet(), false).identity)
     }
+
+    @Test
+    fun einkMakesBlackAndWhitePagesGrey() {
+        val w = 40
+        // Yellowed paper with grey ink lines: no real colour, so it goes out as pure grey.
+        val px = IntArray(w * w) { i -> if (i % 7 == 0) rgb(40, 38, 30) else rgb(225, 215, 185) }
+        PageFilters(eink = io.github.christiandonatti.fwip.ui.EReader.Pages.Auto).process(px, w, w)
+        val p = px[1]
+        assertEquals(r(p), (p shr 8) and 0xff)
+        assertEquals(r(p), p and 0xff)
+        assertTrue("paper ${r(p)}", r(p) > 245)
+        assertTrue("ink ${r(px[0])}", r(px[0]) < 10)
+    }
+
+    @Test
+    fun einkStrengthensColour() {
+        val w = 20
+        val px = IntArray(w * w) { rgb(200, 110, 90) }
+        PageFilters(eink = io.github.christiandonatti.fwip.ui.EReader.Pages.Auto).process(px, w, w)
+        val p = px[0]
+        val spread = r(p) - (p and 0xff)
+        assertTrue("spread $spread", spread > 110 + 40)
+    }
+
+    @Test
+    fun einkReadersAreFound() {
+        assertEquals("Bigme B6 Color", io.github.christiandonatti.fwip.ui.EReader.detect("bigme", "Bigme", "B6 Color", "b6", "b6c"))
+        assertEquals("Onyx BOOX Go Color 7", io.github.christiandonatti.fwip.ui.EReader.detect("Onyx", "Boox", "BOOX Go Color 7", "go7", "go7"))
+        assertEquals(null, io.github.christiandonatti.fwip.ui.EReader.detect("samsung", "samsung", "SM-X920", "gts11u", "gts11u"))
+    }
 }

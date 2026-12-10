@@ -23,8 +23,11 @@ data class PageFilters(
     val sharp: Sharpness = Sharpness.Off,
     /** Pages as an e-ink screen shows them: 16 greys, or the soft colours of colour e-ink. */
     val ink: InkLook = InkLook.Off,
+    /** On a real e-ink screen: stronger colour for colour e-ink, or pure grey for black and white pages. */
+    val eink: io.github.christiandonatti.fwip.ui.EReader.Pages = io.github.christiandonatti.fwip.ui.EReader.Pages.Off,
 ) {
-    val active: Boolean get() = color || denoise || sharp != Sharpness.Off || ink != InkLook.Off
+    val active: Boolean get() = color || denoise || sharp != Sharpness.Off || ink != InkLook.Off ||
+        eink != io.github.christiandonatti.fwip.ui.EReader.Pages.Off
 
     fun apply(src: Bitmap): Bitmap {
         if (!active) return src
@@ -47,6 +50,7 @@ data class PageFilters(
         if (denoise) smooth(px, w, h)
         if (sharp != Sharpness.Off) sharpen(px, w, h, sharp.amount)
         if (ink != InkLook.Off) inkScreen(px, w, ink == InkLook.Color)
+        if (eink != io.github.christiandonatti.fwip.ui.EReader.Pages.Off) forEink(px, eink)
     }
 
     companion object {
@@ -85,6 +89,74 @@ data class PageFilters(
                     b = ch(b, INK_B, PAPER_B)
                 }
                 px[k] = (p and 0xff000000.toInt()) or (r shl 16) or (g shl 8) or b
+            }
+        }
+
+        /** How much of a page is in colour: the share of sampled pixels that are clearly not grey. */
+        internal fun colourShare(px: IntArray): Float {
+            val step = maxOf(1, px.size / 40_000)
+            var n = 0
+            var coloured = 0
+            var i = 0
+            while (i < px.size) {
+                val p = px[i]
+                val r = (p shr 16) and 0xff; val g = (p shr 8) and 0xff; val b = p and 0xff
+                val hi = maxOf(r, maxOf(g, b)); val lo = minOf(r, minOf(g, b))
+                // Yellowed paper is not colour: a faint even tint is let through.
+                if (hi - lo > 48 && hi > 40) coloured++
+                n++
+                i += step
+            }
+            return if (n == 0) 0f else coloured.toFloat() / n
+        }
+
+        /**
+         * A page made for an e-ink screen. Colour e-ink (Kaleido) lays a colour filter over grey
+         * ink, so colours come out pale and at half the sharpness: coloured pages get stronger
+         * colour and contrast. Black and white pages go out as pure grey, which the screen shows
+         * at full sharpness, with the paper made white and the ink black.
+         */
+        internal fun forEink(px: IntArray, mode: io.github.christiandonatti.fwip.ui.EReader.Pages) {
+            val grey = when (mode) {
+                io.github.christiandonatti.fwip.ui.EReader.Pages.Grey -> true
+                io.github.christiandonatti.fwip.ui.EReader.Pages.Color -> false
+                else -> colourShare(px) < 0.02f
+            }
+            if (grey) {
+                // Levels on brightness, from the darkest and lightest 1%, with midtones a touch darker.
+                val hist = IntArray(256)
+                val step = maxOf(1, px.size / 200_000)
+                var n = 0
+                var i = 0
+                while (i < px.size) { val p = px[i]; hist[(((p shr 16) and 0xff) * 77 + ((p shr 8) and 0xff) * 150 + (p and 0xff) * 29) shr 8]++; n++; i += step }
+                var lo = 0; var acc = 0
+                while (lo < 255 && acc + hist[lo] < n / 100) { acc += hist[lo]; lo++ }
+                var hi = 255; acc = 0
+                while (hi > 0 && acc + hist[hi] < n / 100) { acc += hist[hi]; hi-- }
+                if (hi - lo < 64) { lo = 0; hi = 255 }
+                val lut = IntArray(256) { v ->
+                    val t = ((v - lo).toFloat() / (hi - lo)).coerceIn(0f, 1f)
+                    (Math.pow(t.toDouble(), 1.15) * 255).toInt().coerceIn(0, 255)
+                }
+                for (k in px.indices) {
+                    val p = px[k]
+                    val l = lut[(((p shr 16) and 0xff) * 77 + ((p shr 8) and 0xff) * 150 + (p and 0xff) * 29) shr 8]
+                    px[k] = (p and 0xff000000.toInt()) or (l shl 16) or (l shl 8) or l
+                }
+            } else {
+                // Saturation up by 70%, contrast up a little around the middle.
+                val sat = 1.7f
+                val con = 1.08f
+                for (k in px.indices) {
+                    val p = px[k]
+                    val r = (p shr 16) and 0xff; val g = (p shr 8) and 0xff; val b = p and 0xff
+                    val lum = (r * 77 + g * 150 + b * 29) shr 8
+                    fun ch(c: Int): Int {
+                        val s = lum + (c - lum) * sat
+                        return ((s - 128f) * con + 128f).toInt().coerceIn(0, 255)
+                    }
+                    px[k] = (p and 0xff000000.toInt()) or (ch(r) shl 16) or (ch(g) shl 8) or ch(b)
+                }
             }
         }
 

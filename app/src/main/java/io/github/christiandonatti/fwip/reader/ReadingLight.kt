@@ -107,8 +107,9 @@ class LightSettings private constructor(context: Context) {
     /** Light (and a little warmth) follow the room, from the light sensor. */
     var ambient by mutableStateOf(prefs.getBoolean("ambient", false))
         private set
-    var ink by mutableStateOf(enumPref("ink", InkLook.Off))
-        private set
+    private var inkChoice by mutableStateOf(enumPref("ink", InkLook.Off))
+    /** The e-ink look; never on a real e-ink screen, which needs no imitation. */
+    val ink: InkLook get() = if (io.github.christiandonatti.fwip.ui.EReader.active) InkLook.Off else inkChoice
     /** The black-white blink of an e-ink screen at each page turn. */
     var inkFlash by mutableStateOf(prefs.getBoolean("inkFlash", false))
         private set
@@ -142,7 +143,7 @@ class LightSettings private constructor(context: Context) {
     fun updateWarmFrom(value: Int) { warmFrom = value.mod(1440); prefs.edit().putInt("warmFrom", warmFrom).apply() }
     fun updateWarmTo(value: Int) { warmTo = value.mod(1440); prefs.edit().putInt("warmTo", warmTo).apply() }
     fun updateAmbient(value: Boolean) { ambient = value; prefs.edit().putBoolean("ambient", value).apply() }
-    fun updateInk(value: InkLook) { ink = value; prefs.edit().putString("ink", value.name).apply() }
+    fun updateInk(value: InkLook) { inkChoice = value; prefs.edit().putString("ink", value.name).apply() }
     fun updateInkFlash(value: Boolean) { inkFlash = value; prefs.edit().putBoolean("inkFlash", value).apply() }
     fun updateKeepScreenOn(value: Boolean) { keepScreenOn = value; prefs.edit().putBoolean("awake", value).apply() }
     fun updateRotation(value: ScreenRotation) { rotation = value; prefs.edit().putString("rotation", value.name).apply() }
@@ -332,13 +333,16 @@ private fun rememberMinute(): Int {
 fun ReadingLightLayer(light: LightSettings) {
     val view = LocalView.current
     val activity = view.context.activity()
-    val lux = rememberRoomLux(light.ambient && light.level >= 0f)
+    // An e-reader has its own front light, warm and cold: Fwip leaves it alone, and painting
+    // the screen orange or grey over it would only cost contrast.
+    val eink = io.github.christiandonatti.fwip.ui.EReader.active
+    val lux = rememberRoomLux(!eink && light.ambient && light.level >= 0f)
     val minute = rememberMinute()
-    val level = if (lux != null) LightSettings.levelForLux(lux) else light.level
+    val level = if (eink) -1f else if (lux != null) LightSettings.levelForLux(lux) else light.level
     val (screen, veil) = LightSettings.screenFor(level)
     // In a dark room the light also warms up a little, as paper under a lamp would.
     val roomWarm = if (lux != null) (1f - LightSettings.levelForLux(lux)) * 0.25f else 0f
-    val warmth = (light.warmthAt(minute) + roomWarm).coerceIn(0f, 1f)
+    val warmth = if (eink) 0f else (light.warmthAt(minute) + roomWarm).coerceIn(0f, 1f)
 
     if (activity != null) {
         DisposableEffect(screen) {

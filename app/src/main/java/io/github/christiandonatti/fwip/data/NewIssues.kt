@@ -44,7 +44,9 @@ object NewIssues {
             WORK,
             ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<NewIssuesWorker>(6, TimeUnit.HOURS)
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true)
+                    // E-readers have small batteries: checking waits for the charger there.
+                    .setRequiresCharging(io.github.christiandonatti.fwip.ui.EReader.active).build())
                 .build(),
         )
     }

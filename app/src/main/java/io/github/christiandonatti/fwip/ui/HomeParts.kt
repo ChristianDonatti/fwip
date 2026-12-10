@@ -335,7 +335,10 @@ internal fun Home(
     }
 
     androidx.compose.runtime.CompositionLocalProvider(LocalUpNext provides state.upNextIds) {
+    val homeList = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
+        state = homeList,
         contentPadding = PaddingValues(top = if (layout == HomeLayout.Landscape) 0.dp else 8.dp, bottom = if (wide) 40.dp else 110.dp),
         verticalArrangement = Arrangement.spacedBy(if (layout == HomeLayout.Phone) 24.dp else 30.dp),
     ) {
@@ -402,6 +405,8 @@ internal fun Home(
                 }
             }
         }
+    }
+    EinkPager(homeList, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = if (wide) 28.dp else 118.dp))
     }
     }
 }

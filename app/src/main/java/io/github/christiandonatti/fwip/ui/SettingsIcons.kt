@@ -18,7 +18,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Line icons for the settings groups, drawn so they match the app's own folder and stack icons. */
-enum class GroupGlyph { Folder, Server, Palette, Panels, Book, Sun, Sync, Wifi, Disk, Bell, Chart, Info }
+enum class GroupGlyph { Folder, Server, Palette, Panels, Book, Sun, Sync, Wifi, Disk, Bell, Chart, Info, Reader }
 
 @Composable
 fun GroupIcon(glyph: GroupGlyph, color: Color, modifier: Modifier = Modifier, size: Dp = 22.dp) {
@@ -125,6 +125,12 @@ fun GroupIcon(glyph: GroupGlyph, color: Color, modifier: Modifier = Modifier, si
                 line(10f, 20f, 10f, 8f)
                 line(15f, 20f, 15f, 11f)
                 line(20f, 20f, 20f, 4.5f)
+            }
+            GroupGlyph.Reader -> {
+                drawRoundRect(color, p(5f, 2.5f), Size(14 * s, 19 * s), androidx.compose.ui.geometry.CornerRadius(2.2f * s), style = stroke)
+                line(8.5f, 7f, 15.5f, 7f)
+                line(8.5f, 10.5f, 15.5f, 10.5f)
+                line(8.5f, 14f, 13f, 14f)
             }
             GroupGlyph.Info -> {
                 drawCircle(color, 9f * s, p(12f, 12f), style = stroke)

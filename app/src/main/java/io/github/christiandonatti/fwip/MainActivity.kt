@@ -223,7 +223,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     val previous = opened[0]
                     opened[0] = readerId
                     zoom = when {
-                        !ui.coverAnimation -> null
+                        !ui.coverAnimation || io.github.christiandonatti.fwip.ui.EReader.active -> null
                         previous == null && readerId != null -> {
                             val rect = CoverPositions.of(readerId)
                             shelfRect[0] = rect
@@ -366,6 +366,13 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                 ReaderKeys.events.tryEmit(if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) 1 else -1)
             }
             return true
+        }
+        // On e-ink, outside the readers, the volume keys move the library a screenful at a time.
+        if (!ReaderKeys.active && !ReaderKeys.reading && io.github.christiandonatti.fwip.ui.EReader.active &&
+            (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP)
+        ) {
+            if (event.action == KeyEvent.ACTION_DOWN && io.github.christiandonatti.fwip.ui.EinkPaging.page(if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) 1 else -1)) return true
+            if (event.action == KeyEvent.ACTION_UP) return true
         }
         // Keyboards and Bluetooth page turners (they send arrows, page keys, space or media keys).
         if (ReaderKeys.reading) {

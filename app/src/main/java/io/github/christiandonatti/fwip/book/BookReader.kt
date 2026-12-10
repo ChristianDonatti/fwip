@@ -403,7 +403,8 @@ private fun BookReader(
 
     val ink = light.ink
     val reduceMotion = remember { io.github.christiandonatti.fwip.ui.A11y.reduceMotion(context) }
-    val book3d = settings.book3d
+    // No 3D on e-ink: the place moves and every page turn is an animation.
+    val book3d = settings.book3d && !io.github.christiandonatti.fwip.ui.EReader.active
     ImmersiveBars(visible = chrome || panel != null)
     val feedback = io.github.christiandonatti.fwip.reader.rememberTurnFeedback()
     val reader = remember { ReaderSettings.get(context) }
@@ -648,7 +649,8 @@ private fun BookReader(
 
         val pos = locator?.let { positionIndex(book, it) } ?: 0
         ReadingLightLayer(light)
-        InkFlash(pos, light.inkFlash)
+        val ereader = io.github.christiandonatti.fwip.ui.EReader
+        if (ereader.active && ereader.flashEvery > 0) InkFlash(pos / ereader.flashEvery, true) else InkFlash(pos, light.inkFlash)
 
         // ---------- The quiet line at the bottom (tap to change what it shows) ----------
         if (!chrome && panel == null) {
