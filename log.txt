@@ -1,0 +1,244 @@
++ W=1072
++ H=1448
++ D=/data/user/0/io.github.christiandonatti.fwip/files/Baixadas
++ adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
++ adb shell settings put system screen_off_timeout 1800000
++ adb shell svc power stayon true
++ adb shell settings put secure immersive_mode_confirmations confirmed
++ adb shell wm size 1072x1448
++ adb shell wm density 300
++ timeout 10 adb logcat -c -b crash
++ python3 -
++ adb shell pm clear io.github.christiandonatti.fwip
+Success
++ adb shell 'run-as io.github.christiandonatti.fwip mkdir -p files/Baixadas shared_prefs'
++ python3 scripts/look_prefs.py welcomed=true comicTips=true bookTips=true seenVersion=i:999999
++ put /tmp/ui.xml shared_prefs/fwip_ui.xml
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > shared_prefs/fwip_ui.xml'\'''
++ python3 scripts/look_prefs.py mode=On
++ put /tmp/er.xml shared_prefs/fwip_ereader.xml
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > shared_prefs/fwip_ereader.xml'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_01.cbz ']'
+++ basename comics/PepperCarrot_01.cbz
++ put comics/PepperCarrot_01.cbz files/Baixadas/PepperCarrot_01.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_01.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_02.cbz ']'
+++ basename comics/PepperCarrot_02.cbz
++ put comics/PepperCarrot_02.cbz files/Baixadas/PepperCarrot_02.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_02.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_03.cbz ']'
+++ basename comics/PepperCarrot_03.cbz
++ put comics/PepperCarrot_03.cbz files/Baixadas/PepperCarrot_03.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_03.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_04.cbz ']'
+++ basename comics/PepperCarrot_04.cbz
++ put comics/PepperCarrot_04.cbz files/Baixadas/PepperCarrot_04.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_04.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_05.cbz ']'
+++ basename comics/PepperCarrot_05.cbz
++ put comics/PepperCarrot_05.cbz files/Baixadas/PepperCarrot_05.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_05.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_06.cbz ']'
+++ basename comics/PepperCarrot_06.cbz
++ put comics/PepperCarrot_06.cbz files/Baixadas/PepperCarrot_06.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_06.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_07.cbz ']'
+++ basename comics/PepperCarrot_07.cbz
++ put comics/PepperCarrot_07.cbz files/Baixadas/PepperCarrot_07.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_07.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_08.cbz ']'
+++ basename comics/PepperCarrot_08.cbz
++ put comics/PepperCarrot_08.cbz files/Baixadas/PepperCarrot_08.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_08.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f /tmp/Old_Scan_01.cbz ']'
+++ basename /tmp/Old_Scan_01.cbz
++ put /tmp/Old_Scan_01.cbz files/Baixadas/Old_Scan_01.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/Old_Scan_01.cbz'\'''
++ for f in comics/PepperCarrot_0*.cbz /tmp/Old_Scan_01.cbz books/Dom_Casmurro.epub
++ '[' -f books/Dom_Casmurro.epub ']'
+++ basename books/Dom_Casmurro.epub
++ put books/Dom_Casmurro.epub files/Baixadas/Dom_Casmurro.epub
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/Dom_Casmurro.epub'\'''
++ restart 30
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 30
++ shot a1-home 2
++ sleep 2
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/a1-home.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 78.5 MB/s (335253 bytes in 0.004s)
++ note a1-home
++ echo ::notice::a1-home
+::notice::a1-home
++ labels
++ timeout 60 python3 scripts/ui.py '^@@nothing@@$'
++ head -c 1500
+not found: ^@@nothing@@$ ['fwip|', '|Search', '|Refresh library', '|Add folder', '|Settings', 'Comics|', 'Books|', 'START|', 'Old Scan #1|', '4 pages · not started|', 'Start|', 'Shelf|', 'All|', 'Series|', 'Publishers|', 'Collections|', 'Folders|', 'See all|', 'SERIES|', 'Pepper&Carrot|', '8 items|', 'New collection|', 'Your last 7 days|', '0|', 'Pages read|', '0 min|', 'Reading time|', '0|', 'days in a row|', 'See all|', '|Previous page', '|Next page', 'Home|', 'Library|', 'Collections|', 'Servers|']
++ echo
+
++ key KEYCODE_VOLUME_DOWN 2
++ timeout 20 adb shell input keyevent KEYCODE_VOLUME_DOWN
++ sleep 2
++ shot a2-home-volume-down 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/a2-home-volume-down.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 158.9 MB/s (686998 bytes in 0.004s)
++ note a2-home-volume-down
++ echo ::notice::a2-home-volume-down
+::notice::a2-home-volume-down
++ ui '^Library\|'
++ timeout 60 python3 scripts/ui.py '^Library\|'
++ sleep 3
++ shot a3-library 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/a3-library.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 151.8 MB/s (1307371 bytes in 0.008s)
++ note a3-library
++ echo ::notice::a3-library
+::notice::a3-library
++ key KEYCODE_VOLUME_DOWN 2
++ timeout 20 adb shell input keyevent KEYCODE_VOLUME_DOWN
++ sleep 2
++ shot a4-library-page-2 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/a4-library-page-2.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 157.1 MB/s (865365 bytes in 0.005s)
++ note a4-library-page-2
++ echo ::notice::a4-library-page-2
+::notice::a4-library-page-2
++ crashes library
++ timeout 20 adb logcat -d -b crash
++ '[' -s repro/crash-library.txt ']'
++ timeout 10 adb logcat -c -b crash
++ openb PepperCarrot_01.cbz 14
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity -a io.github.christiandonatti.fwip.OPEN_COMIC --es comic file:///data/user/0/io.github.christiandonatti.fwip/files/Baixadas/PepperCarrot_01.cbz
+Starting: Intent { act=io.github.christiandonatti.fwip.OPEN_COMIC cmp=io.github.christiandonatti.fwip/.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 14
++ tap 1012 724 2
++ timeout 20 adb shell input tap 1012 724
++ sleep 2
++ shot b1-colour-page 2
++ sleep 2
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/b1-colour-page.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 181.5 MB/s (2071496 bytes in 0.011s)
++ note b1-colour-page
++ echo ::notice::b1-colour-page
+::notice::b1-colour-page
++ tap 1012 724 0.3
++ timeout 20 adb shell input tap 1012 724
++ sleep 0.3
++ shot b2-right-after-turn 0.2
++ sleep 0.2
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/b2-right-after-turn.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 147.7 MB/s (1506716 bytes in 0.010s)
++ note b2-right-after-turn
++ echo ::notice::b2-right-after-turn
+::notice::b2-right-after-turn
++ back 3
++ timeout 20 adb shell input keyevent KEYCODE_BACK
++ sleep 3
++ crashes colour
++ timeout 20 adb logcat -d -b crash
++ '[' -s repro/crash-colour.txt ']'
++ timeout 10 adb logcat -c -b crash
++ openb Old_Scan_01.cbz 14
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity -a io.github.christiandonatti.fwip.OPEN_COMIC --es comic file:///data/user/0/io.github.christiandonatti.fwip/files/Baixadas/Old_Scan_01.cbz
+Starting: Intent { act=io.github.christiandonatti.fwip.OPEN_COMIC cmp=io.github.christiandonatti.fwip/.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 14
++ tap 1012 724 2
++ timeout 20 adb shell input tap 1012 724
++ sleep 2
++ shot c1-grey-page 2
++ sleep 2
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/c1-grey-page.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 144.3 MB/s (1078249 bytes in 0.007s)
++ note c1-grey-page
++ echo ::notice::c1-grey-page
+::notice::c1-grey-page
++ back 3
++ timeout 20 adb shell input keyevent KEYCODE_BACK
++ sleep 3
++ crashes grey
++ timeout 20 adb logcat -d -b crash
++ '[' -s repro/crash-grey.txt ']'
++ timeout 10 adb logcat -c -b crash
++ openb Dom_Casmurro.epub 18
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity -a io.github.christiandonatti.fwip.OPEN_COMIC --es comic file:///data/user/0/io.github.christiandonatti.fwip/files/Baixadas/Dom_Casmurro.epub
+Starting: Intent { act=io.github.christiandonatti.fwip.OPEN_COMIC cmp=io.github.christiandonatti.fwip/.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 18
++ tap 1012 724 2
++ timeout 20 adb shell input tap 1012 724
++ sleep 2
++ shot d1-book 2
++ sleep 2
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/d1-book.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 99.8 MB/s (258341 bytes in 0.002s)
++ note d1-book
++ echo ::notice::d1-book
+::notice::d1-book
++ back 3
++ timeout 20 adb shell input keyevent KEYCODE_BACK
++ sleep 3
++ crashes book
++ timeout 20 adb logcat -d -b crash
++ '[' -s repro/crash-book.txt ']'
++ timeout 10 adb logcat -c -b crash
++ restart 16
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 16
++ ui '^\|Settings$'
++ timeout 60 python3 scripts/ui.py '^\|Settings$'
++ sleep 3
++ for k in 1 2 3
++ has '^E-reader'
++ timeout 60 python3 -c 'import sys; sys.path.insert(0, '\''scripts'\''); import ui; sys.exit(0 if ui.find(sys.argv[1]) else 1)' '^E-reader'
++ break
++ ui '^E-reader'
++ timeout 60 python3 scripts/ui.py '^E-reader'
++ sleep 3
++ shot e1-settings 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/e1-settings.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 48.0 MB/s (161005 bytes in 0.003s)
++ note e1-settings
++ echo ::notice::e1-settings
+::notice::e1-settings
++ labels
++ timeout 60 python3 scripts/ui.py '^@@nothing@@$'
++ head -c 1500
+not found: ^@@nothing@@$ ['|Back', 'E-reader|', 'No e-ink screen found on this device. Turn the mode on if yours is one.|', 'E-reader mode|', 'For e-ink screens: nothing moves, colours and greys are made for the screen, and the screen is cleaned every few pages.|', 'Automatic|', 'On|', 'Off|', 'Comic pages|', "Colour pages get stronger colour; black and white pages and manga go out in pure grey, at the screen's full sharpness.|", 'Automatic|', 'Stronger colour|', 'Grey|', 'As they are|', 'Clean the screen|', 'A quick black and white blink that wipes the traces e-ink leaves behind.|', 'Never|', 'Every 3 pages|', 'Every 6 pages|', 'Every 10 pages|', 'Every 20 pages|', 'Open comics panel by panel|', 'On a small screen a whole page is tiny: each panel fills the screen instead.|', "While it is on: page turns are instant, the 3D book, ambient sound, moving backgrounds and cover animations are off, and Fwip leaves the light to the e-reader's own front light.|", "Tip: in the e-reader's own settings, give Fwip the sharpest refresh mode for reading. On Bigme this is in the E-ink settings for each app.|"]
++ echo
+
++ crashes settings
++ timeout 20 adb logcat -d -b crash
++ '[' -s repro/crash-settings.txt ']'
++ timeout 10 adb logcat -c -b crash
++ note done
++ echo ::notice::done
+::notice::done
