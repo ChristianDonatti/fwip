@@ -92,6 +92,9 @@ object EReader {
         ui.updateCoverAnimation(false)
         ui.updateCoverShadow(false)
         io.github.christiandonatti.fwip.reader.ReaderSettings.get(context).updateVolume(true)
+        // Pure white paper gives e-ink its best contrast; the cream page looks grey there.
+        val book = io.github.christiandonatti.fwip.book.BookSettings.get(context)
+        if (book.theme == io.github.christiandonatti.fwip.book.BookTheme.Paper) book.updateTheme(io.github.christiandonatti.fwip.book.BookTheme.White)
     }
 
     fun toJson(): JSONObject = JSONObject().put("mode", mode.name).put("pages", pages.name).put("flashEvery", flashEvery).put("startPanels", startPanels)

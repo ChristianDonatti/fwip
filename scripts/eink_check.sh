@@ -81,7 +81,7 @@ shot c1-grey-page 2
 back 3
 crashes grey
 
-# A book.
+# A book (white page on e-ink).
 openb Dom_Casmurro.epub 18
 tap $(( W - 60 )) $(( H / 2 )) 2
 shot d1-book 2
@@ -90,8 +90,9 @@ crashes book
 
 # The settings page.
 restart 16
-ui '^Settings\|\|Settings$' ; sleep 3
-ui 'E-reader' ; sleep 3
+ui '^\|Settings$' ; sleep 3
+for k in 1 2 3; do has '^E-reader' && break; timeout 20 adb shell input swipe $(( W / 2 )) $(( H * 3 / 4 )) $(( W / 2 )) $(( H / 4 )) 400; sleep 2; done
+ui '^E-reader' ; sleep 3
 shot e1-settings 1
 labels
 crashes settings
