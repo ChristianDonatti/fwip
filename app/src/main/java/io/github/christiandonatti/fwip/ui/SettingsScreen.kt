@@ -90,6 +90,7 @@ enum class SettingsGroup(val key: String, @StringRes private val titleRes: Int, 
     Servers("servers", R.string.tab_servers, GroupGlyph.Server, R.string.settings_section_library),
     Appearance("appearance", R.string.appearance, GroupGlyph.Palette, R.string.settings_section_look),
     Light("light", R.string.settings_light, GroupGlyph.Sun, R.string.settings_section_look),
+    EReaderGroup("ereader", R.string.ereader_title, GroupGlyph.Reader, R.string.settings_section_look),
     Comics("comics", R.string.settings_comics, GroupGlyph.Panels, R.string.settings_section_reading),
     Books("books", R.string.settings_books, GroupGlyph.Book, R.string.settings_section_reading),
     Sync("sync", R.string.sync_title, GroupGlyph.Sync, R.string.settings_section_data),
@@ -133,6 +134,9 @@ private fun entries(): List<SettingEntry> {
         e(SettingsGroup.Appearance, "look:Home:sections", R.string.home_parts_title),
         e(SettingsGroup.Appearance, "look:Icon:icon", R.string.icon_title),
         e(SettingsGroup.Light, "light", R.string.brightness),
+        e(SettingsGroup.EReaderGroup, "ereaderMode", R.string.ereader_mode, "e-ink eink e-reader ereader bigme boox kindle kobo tinta"),
+        e(SettingsGroup.EReaderGroup, "ereaderPages", R.string.ereader_pages, "cor color cinza grey gray manga kaleido"),
+        e(SettingsGroup.EReaderGroup, "ereaderFlash", R.string.ereader_flash, "piscada atualizar refresh fantasma ghosting limpar"),
         e(SettingsGroup.Light, "ambient", R.string.ambient_light),
         e(SettingsGroup.Light, "warmth", R.string.warm_light),
         e(SettingsGroup.Light, "schedule", R.string.warm_schedule),
@@ -227,6 +231,10 @@ private fun summary(group: SettingsGroup, state: LibraryState): String {
                 str(R.string.settings_light_warm).takeIf { l.schedule != WarmSchedule.Off },
                 l.ink.label.takeIf { l.ink != InkLook.Off },
             ).joinToString(" · ")
+        }
+        SettingsGroup.EReaderGroup -> when {
+            EReader.active -> EReader.device?.let { str(R.string.ereader_summary_on_device, it) } ?: str(R.string.ereader_summary_on)
+            else -> str(R.string.ereader_summary_off)
         }
         SettingsGroup.Comics -> ReaderSettings.get(context).let { r -> r.turnStyle.label + " · " + r.spreadMode.label }
         SettingsGroup.Books -> io.github.christiandonatti.fwip.book.BookSettings.get(context).let { b -> b.theme.label + " · ${(b.fontSize * 100).toInt()}%" }
@@ -542,6 +550,7 @@ private fun GroupPage(
         SettingsGroup.Light -> Page(group.title, gutter, onBack, onReset = { LightSettings.get(context).reset() }) {
             LightComfortSettings(LightSettings.get(context))
         }
+        SettingsGroup.EReaderGroup -> Page(group.title, gutter, onBack) { EReaderSettings() }
         SettingsGroup.Comics -> Page(group.title, gutter, onBack, onReset = { ReaderSettings.get(context).reset() }) {
             ComicReadingSettings(ReaderSettings.get(context))
         }

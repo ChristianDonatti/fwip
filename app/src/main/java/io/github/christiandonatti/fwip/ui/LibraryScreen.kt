@@ -340,6 +340,7 @@ fun LibraryScreen(
                 targetState = pageKey,
                 transitionSpec = {
                     when {
+                        EReader.active -> androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
                         initialState == "welcome" || targetState == "welcome" -> fadeIn(tween(320)) togetherWith fadeOut(tween(220))
                         targetState != "main" -> (slideInHorizontally(tween(320)) { it / 8 } + fadeIn(tween(260))) togetherWith fadeOut(tween(180))
                         else -> fadeIn(tween(260)) togetherWith (slideOutHorizontally(tween(260)) { it / 8 } + fadeOut(tween(200)))
@@ -370,7 +371,9 @@ fun LibraryScreen(
                 } else AnimatedContent(
                     targetState = shelf,
                     transitionSpec = {
-                        if (targetState != null) {
+                        if (EReader.active) {
+                            androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
+                        } else if (targetState != null) {
                             (slideInHorizontally(tween(320)) { it / 6 } + fadeIn(tween(260))) togetherWith fadeOut(tween(160))
                         } else {
                             fadeIn(tween(260)) togetherWith (slideOutHorizontally(tween(260)) { it / 6 } + fadeOut(tween(200)))
@@ -901,7 +904,10 @@ private fun LibraryTab(
     val bigTitles = wide || ui.coverScale > 1.35f
     val allBooks = state.items.isNotEmpty() && state.items.all { it.isBook }
 
+    val libraryGrid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    Box(Modifier.fillMaxSize()) {
     LazyVerticalGrid(
+        state = libraryGrid,
         columns = GridCells.Adaptive(
             when {
                 filter == Filter.Series || filter == Filter.Folders || filter == Filter.Publishers -> shelfCell
@@ -1060,6 +1066,8 @@ private fun LibraryTab(
                 }
             }
         }
+    }
+    EinkPager(libraryGrid, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = if (wide) 28.dp else 118.dp))
     }
 }
 
@@ -1457,6 +1465,7 @@ private fun ShelfScreen(
             CoverTile(it, onOpen = { openHere(it) }, onMenu = { onMenu(it) }, wide = wide || ui.coverScale > 1.35f, selection = selection)
         }
     }
+    EinkPager(gridState, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 28.dp))
     }
 
     if (reordering && collection != null) {

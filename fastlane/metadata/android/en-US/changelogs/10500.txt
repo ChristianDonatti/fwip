@@ -1,0 +1,1 @@
+E-reader mode: on Android e-ink readers (Bigme, BOOX, PocketBook and others) Fwip notices the screen by itself. Nothing moves, colour pages get stronger colour, black and white pages come out in clean grey, the screen is cleaned every few pages, lists move a screenful at a time and the volume keys turn pages. Tune it in Settings › E-reader. New welcome art.

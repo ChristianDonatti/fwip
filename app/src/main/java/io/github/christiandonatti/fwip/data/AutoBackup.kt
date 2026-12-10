@@ -39,6 +39,7 @@ object Backups {
             .put("state", sync.localState(comics).toJson())
             .put("settings", io.github.christiandonatti.fwip.reader.ReaderSettings.get(context).toJson())
             .put("light", io.github.christiandonatti.fwip.reader.LightSettings.get(context).toJson())
+            .put("ereader", io.github.christiandonatti.fwip.ui.EReader.toJson())
             .put("books", io.github.christiandonatti.fwip.book.BookSettings.get(context).toJson())
             .put("servers", list)
             .put("netFolders", net)
@@ -76,7 +77,7 @@ object AutoBackup {
         prefs(context).edit().putBoolean("on", on).apply()
         val wm = WorkManager.getInstance(context)
         if (on) {
-            val c = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).build()
+            val c = Constraints.Builder().setRequiredNetworkType(NetworkType.UNMETERED).setRequiresCharging(io.github.christiandonatti.fwip.ui.EReader.active).build()
             wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<AutoBackupWorker>(7, TimeUnit.DAYS).setConstraints(c).build())
             // The first one right away, so the setting shows it works.
             wm.enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, OneTimeWorkRequestBuilder<AutoBackupWorker>().setConstraints(c).build())

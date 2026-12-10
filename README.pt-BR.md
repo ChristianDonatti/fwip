@@ -78,6 +78,7 @@ Suas pastas, compartilhamentos SMB e WebDAV, Komga, Kavita e OPDS. O progresso a
 - **3D:** oito lugares, desenhados ou em foto, com movimento e som ambiente criado na hora; a luz do lugar cai sobre a página
 - **Biblioteca:** um Início que acompanha sua leitura, séries e coleções, filtros rápidos, deslizar para marcar como lida, capas geradas, widgets e estatísticas
 - **Conforto:** brilho abaixo do mínimo, luz quente, visual e-ink, travar a rotação, botões de volume e zonas de toque à sua escolha
+- **E-readers:** em leitores de tinta eletrônica com Android (Bigme, BOOX, PocketBook) ele percebe a tela: sem movimento, cor mais forte ou cinza limpo, limpeza da tela, páginas por botões ou teclas de volume
 - **Rede:** leia do NAS direto ou baixe, mande HQs novas para o NAS sozinhas, sincronize o progresso por uma pasta compartilhada
 - **Atualização dentro do app**, backup num arquivo só, inglês e português
 

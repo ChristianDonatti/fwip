@@ -134,7 +134,23 @@ data class Palette(
     companion object {
         fun inkFor(accent: Color): Color = if (accent.luminance() > 0.38f) Color(0xFF16130C) else Color.White
 
-        fun of(preset: ThemePreset, accent: Color): Palette = when (preset) {
+        fun of(preset: ThemePreset, accent: Color): Palette = base(preset, accent).let { p ->
+            // On a real e-ink screen the screen is grey already: the e-ink themes use the plainest
+            // white and black there, with firmer lines, so nothing is lost to low contrast.
+            if (io.github.christiandonatti.fwip.ui.EReader.active && (preset == ThemePreset.Ink || preset == ThemePreset.InkNight)) p.forEinkScreen() else p
+        }
+
+        private fun Palette.forEinkScreen(): Palette = if (light) copy(
+            ink = Color.White, surface = Color.White, stroke = Color(0x66000000),
+            text = Color.Black, textSoft = Color(0xFF1A1A1A), textMuted = Color(0xFF3C3C3C),
+            panel = Color.White, panelHigh = Color(0xFFE8E8E8), grain = false,
+        ) else copy(
+            ink = Color.Black, surface = Color.Black, stroke = Color(0x80FFFFFF),
+            text = Color.White, textSoft = Color(0xFFE6E6E6), textMuted = Color(0xFFC4C4C4),
+            panel = Color.Black, panelHigh = Color(0xFF262626), grain = false,
+        )
+
+        private fun base(preset: ThemePreset, accent: Color): Palette = when (preset) {
             ThemePreset.Night, ThemePreset.System -> Palette(
                 light = false,
                 ink = Color(0xFF0B0C10), surface = Color(0x0FFFFFFF), stroke = Color(0x1AFFFFFF),

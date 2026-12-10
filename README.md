@@ -78,6 +78,7 @@ Your own folders, SMB and WebDAV shares, Komga, Kavita and OPDS. Progress follow
 - **3D:** eight places, drawn or photographed, with moving touches and ambient sound made live; the light of the place falls on the page
 - **Library:** a home that follows your reading, series and collections, quick filters, swipe to mark read, generated covers, widgets and stats
 - **Comfort:** brightness below the minimum, warm light, e-ink looks, rotation lock, volume keys and tap zones you choose
+- **E-readers:** on Android e-ink readers (Bigme, BOOX, PocketBook) it notices the screen: no motion, stronger colour or clean grey pages, screen cleaning, paging by buttons or volume keys
 - **Network:** read from the NAS in place or download, send new comics to the NAS by themselves, sync progress through a shared folder
 - **Updates inside the app**, backups in one file, English and Portuguese
 
