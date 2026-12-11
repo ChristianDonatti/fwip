@@ -37,6 +37,15 @@ object EReader {
         val description: String get() = str(descRes)
     }
 
+    /** How much colour pages are strengthened for the pale colour of colour e-ink. */
+    enum class Boost(@StringRes private val labelRes: Int, val saturation: Float, val contrast: Float, val lift: Float) {
+        Soft(R.string.ereader_boost_soft, 1.35f, 1.04f, 0.94f),
+        Normal(R.string.ereader_boost_normal, 1.7f, 1.08f, 0.9f),
+        Strong(R.string.ereader_boost_strong, 2.1f, 1.12f, 0.86f);
+
+        val label: String get() = str(labelRes)
+    }
+
     private var prefs: android.content.SharedPreferences? = null
 
     /** The e-ink device Fwip is running on, as "Bigme B6 Color", or null on an ordinary screen. */
@@ -54,6 +63,18 @@ object EReader {
     var startPanels by mutableStateOf(false)
         private set
 
+    /** How strong colour pages come out. */
+    var boost by mutableStateOf(Boost.Normal)
+        private set
+
+    /** Grey pages are laid out in the screen's own 16 greys, dotted, so shading has no bands. */
+    var smoothGreys by mutableStateOf(true)
+        private set
+
+    /** The screen is also cleaned when a menu or panel closes, which leaves its shadow behind. */
+    var flashOnClose by mutableStateOf(true)
+        private set
+
     val active: Boolean get() = mode == Mode.On || (mode == Mode.Auto && device != null)
 
     fun init(context: Context) {
@@ -64,6 +85,9 @@ object EReader {
         pages = runCatching { Pages.valueOf(p.getString("pages", null) ?: "") }.getOrDefault(Pages.Auto)
         flashEvery = p.getInt("flashEvery", 6)
         startPanels = p.getBoolean("startPanels", false)
+        boost = runCatching { Boost.valueOf(p.getString("boost", null) ?: "") }.getOrDefault(Boost.Normal)
+        smoothGreys = p.getBoolean("smoothGreys", true)
+        flashOnClose = p.getBoolean("flashOnClose", true)
         if (active) applyDefaultsOnce(context)
     }
 
@@ -76,6 +100,9 @@ object EReader {
     fun updatePages(value: Pages) { pages = value; prefs?.edit()?.putString("pages", value.name)?.apply() }
     fun updateStartPanels(value: Boolean) { startPanels = value; prefs?.edit()?.putBoolean("startPanels", value)?.apply() }
     fun updateFlashEvery(value: Int) { flashEvery = value; prefs?.edit()?.putInt("flashEvery", value)?.apply() }
+    fun updateBoost(value: Boost) { boost = value; prefs?.edit()?.putString("boost", value.name)?.apply() }
+    fun updateSmoothGreys(value: Boolean) { smoothGreys = value; prefs?.edit()?.putBoolean("smoothGreys", value)?.apply() }
+    fun updateFlashOnClose(value: Boolean) { flashOnClose = value; prefs?.edit()?.putBoolean("flashOnClose", value)?.apply() }
 
     /**
      * The first time Fwip runs as an e-reader, its look is set for e-ink: the e-ink theme, a
@@ -98,12 +125,16 @@ object EReader {
     }
 
     fun toJson(): JSONObject = JSONObject().put("mode", mode.name).put("pages", pages.name).put("flashEvery", flashEvery).put("startPanels", startPanels)
+        .put("boost", boost.name).put("smoothGreys", smoothGreys).put("flashOnClose", flashOnClose)
 
     fun fromJson(context: Context, o: JSONObject) {
         runCatching { updateMode(context, Mode.valueOf(o.getString("mode"))) }
         runCatching { updatePages(Pages.valueOf(o.getString("pages"))) }
         if (o.has("flashEvery")) updateFlashEvery(o.getInt("flashEvery"))
         if (o.has("startPanels")) updateStartPanels(o.getBoolean("startPanels"))
+        runCatching { updateBoost(Boost.valueOf(o.getString("boost"))) }
+        if (o.has("smoothGreys")) updateSmoothGreys(o.getBoolean("smoothGreys"))
+        if (o.has("flashOnClose")) updateFlashOnClose(o.getBoolean("flashOnClose"))
     }
 
     /** Makers of Android e-ink readers, as they name themselves in the system. */
