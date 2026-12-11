@@ -39,7 +39,23 @@ data class SyncInfo(
     /** Last result or problem, shown once under the buttons. */
     val message: String? = null,
     val failed: Boolean = false,
+    /** Devices asking to join the GitHub sync. */
+    val requests: List<io.github.christiandonatti.fwip.data.JoinRequest> = emptyList(),
+    val github: GitHubStep = GitHubStep.Idle,
+    /** GitHub account of the sync, when it goes through GitHub. */
+    val githubUser: String? = null,
 )
+
+/** Where signing in to GitHub for sync stands. */
+sealed interface GitHubStep {
+    data object Idle : GitHubStep
+    data object Working : GitHubStep
+    /** Type [code] at [url] (on any device) to let Fwip in. */
+    data class Code(val code: String, val url: String) : GitHubStep
+    /** Waiting for a device already in to approve this one; both show [code]. */
+    data class Waiting(val code: String) : GitHubStep
+    data class Failed(val message: String) : GitHubStep
+}
 
 /** Files being deleted or moved. */
 data class FileWork(val label: String, val progress: Float, val detail: String? = null)
@@ -212,7 +228,7 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
             loaded = true,
             collections = repository.collections(),
             servers = serverStore.load(),
-            sync = SyncInfo(sync.place?.uri, sync.lastSync, sync.devices),
+            sync = SyncInfo(sync.place?.uri, sync.lastSync, sync.devices, githubUser = githubUser()),
         )
         refresh()
     }
@@ -395,7 +411,8 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
                 result.onSuccess { changed -> if (changed) { reloadReadingState(); refreshHomeScreen() } }
                 _state.update {
                     it.copy(
-                        sync = SyncInfo(
+                        sync = it.sync.copy(
+                            requests = sync.requests,
                             place = sync.place?.uri,
                             lastSync = sync.lastSync,
                             devices = sync.devices,
@@ -517,8 +534,143 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---------- Sync through GitHub ----------
+
+    private var githubJob: Job? = null
+
+    private fun githubUser(): String? = sync.place?.uri
+        ?.takeIf(io.github.christiandonatti.fwip.data.GistPlace::isGist)
+        ?.let { io.github.christiandonatti.fwip.data.GitHubAccount.get(getApplication())?.user }
+
+    private fun setGitHubStep(step: GitHubStep) = _state.update { it.copy(sync = it.sync.copy(github = step)) }
+
+    private fun githubError(e: Throwable): String = when {
+        e is IllegalArgumentException -> str(R.string.gh_bad_code)
+        e is io.github.christiandonatti.fwip.data.GitHubException && e.status == 401 -> str(R.string.gh_revoked)
+        else -> io.github.christiandonatti.fwip.ui.errorText(e)
+    }
+
+    /** Uses the gist this device now has the key for. */
+    private fun useGist(creds: io.github.christiandonatti.fwip.data.GitHubAccount.Creds) {
+        setGitHubStep(GitHubStep.Idle)
+        setSyncPlace(io.github.christiandonatti.fwip.data.GistPlace.uriFor(creds.gistId!!))
+        _state.update { it.copy(sync = it.sync.copy(githubUser = creds.user)) }
+    }
+
+    /** Signs in with the device flow, then uses the account's sync or asks to join it. */
+    fun githubSignIn() {
+        githubJob?.cancel()
+        githubJob = viewModelScope.launch {
+            val app = getApplication<Application>()
+            setGitHubStep(GitHubStep.Working)
+            runCatching {
+                val api = io.github.christiandonatti.fwip.data.GitHubApi(null)
+                val start = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.deviceStart() }
+                setGitHubStep(GitHubStep.Code(start.userCode, start.verificationUri))
+                var interval = start.interval.coerceAtLeast(5) * 1000L
+                val until = System.currentTimeMillis() + start.expiresIn * 1000L
+                var token: String? = null
+                while (token == null) {
+                    if (System.currentTimeMillis() > until) throw java.io.IOException(str(R.string.gh_expired))
+                    kotlinx.coroutines.delay(interval)
+                    when (val p = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { api.devicePoll(start.deviceCode) }) {
+                        is io.github.christiandonatti.fwip.data.GitHubApi.Poll.Token -> token = p.token
+                        io.github.christiandonatti.fwip.data.GitHubApi.Poll.SlowDown -> interval += 5000
+                        io.github.christiandonatti.fwip.data.GitHubApi.Poll.Waiting -> Unit
+                        is io.github.christiandonatti.fwip.data.GitHubApi.Poll.Failed ->
+                            throw java.io.IOException(if (p.error == "access_denied") str(R.string.gh_denied) else str(R.string.gh_expired))
+                    }
+                }
+                setGitHubStep(GitHubStep.Working)
+                val creds = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    io.github.christiandonatti.fwip.data.GitHubJoin.afterSignIn(app, token!!)
+                }
+                if (creds.key != null) useGist(creds) else waitForApproval()
+            }.onFailure { e ->
+                if (e !is kotlinx.coroutines.CancellationException) setGitHubStep(GitHubStep.Failed(githubError(e)))
+            }
+        }
+    }
+
+    /** Asks the devices already in to let this one in, and waits (up to 15 minutes) for the answer. */
+    private suspend fun waitForApproval() {
+        val app = getApplication<Application>()
+        val code = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            io.github.christiandonatti.fwip.data.GitHubJoin.ask(app, sync.deviceId, sync.deviceName)
+        }
+        setGitHubStep(GitHubStep.Waiting(code))
+        val until = System.currentTimeMillis() + 15 * 60_000L
+        while (System.currentTimeMillis() < until) {
+            kotlinx.coroutines.delay(5000)
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { io.github.christiandonatti.fwip.data.GitHubJoin.check(app, sync.deviceId) }.getOrDefault(false)
+            }
+            if (ok) {
+                io.github.christiandonatti.fwip.data.GitHubAccount.get(app)?.let(::useGist)
+                return
+            }
+        }
+        throw java.io.IOException(str(R.string.gh_wait_expired))
+    }
+
+    fun githubCancel() {
+        githubJob?.cancel()
+        setGitHubStep(GitHubStep.Idle)
+    }
+
+    /** Joins with a pairing code copied from another device. */
+    fun githubPaste(code: String) {
+        githubJob?.cancel()
+        githubJob = viewModelScope.launch {
+            setGitHubStep(GitHubStep.Working)
+            runCatching {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    io.github.christiandonatti.fwip.data.GitHubJoin.usePairCode(getApplication(), code)
+                }
+            }.onSuccess(::useGist).onFailure { e -> setGitHubStep(GitHubStep.Failed(githubError(e))) }
+        }
+    }
+
+    /** The code another device can paste to join, or null when this device is not in. */
+    fun githubPairCode(): String? = io.github.christiandonatti.fwip.data.GitHubJoin.pairCode(getApplication())
+
+    fun githubAnswer(request: io.github.christiandonatti.fwip.data.JoinRequest, allow: Boolean) {
+        viewModelScope.launch {
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { io.github.christiandonatti.fwip.data.GitHubJoin.answer(getApplication(), request, allow) }
+            }
+            _state.update {
+                it.copy(sync = it.sync.copy(
+                    requests = it.sync.requests - request,
+                    message = result.fold({ if (allow) str(R.string.gh_allowed, request.name) else null }, { e -> str(R.string.sync_failed, githubError(e)) }),
+                    failed = result.isFailure,
+                ))
+            }
+        }
+    }
+
+    /** While the sync screen is open: looks for devices asking to join, without a full sync. */
+    fun githubCheckRequests() {
+        if (sync.place?.uri?.let(io.github.christiandonatti.fwip.data.GistPlace::isGist) != true) return
+        viewModelScope.launch {
+            val list = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { io.github.christiandonatti.fwip.data.GitHubJoin.pending(getApplication()) }.getOrNull()
+            } ?: return@launch
+            sync.requests = list
+            _state.update { it.copy(sync = it.sync.copy(requests = list)) }
+        }
+    }
+
     fun setSyncPlace(uri: Uri?) {
-        if (uri != null && !io.github.christiandonatti.fwip.remote.NetUris.isNet(uri)) {
+        val old0 = sync.place?.uri
+        if (old0 != null && old0 != uri && io.github.christiandonatti.fwip.data.GistPlace.isGist(old0) && uri?.let(io.github.christiandonatti.fwip.data.GistPlace::isGist) != true) {
+            // Leaving the GitHub sync: this device forgets the access; the data stays in the gist.
+            io.github.christiandonatti.fwip.data.GitHubAccount.set(getApplication(), null)
+            io.github.christiandonatti.fwip.data.ReadingStats.clearOthers(getApplication<Application>().filesDir)
+            sync.requests = emptyList()
+            _state.update { it.copy(sync = it.sync.copy(githubUser = null, requests = emptyList())) }
+        }
+        if (uri != null && !io.github.christiandonatti.fwip.remote.NetUris.isNet(uri) && !io.github.christiandonatti.fwip.data.GistPlace.isGist(uri)) {
             runCatching {
                 getApplication<Application>().contentResolver.takePersistableUriPermission(
                     uri,
@@ -527,7 +679,7 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         val old = sync.place?.uri
-        if (old != null && old != uri && !io.github.christiandonatti.fwip.remote.NetUris.isNet(old) && old !in repository.folders()) {
+        if (old != null && old != uri && !io.github.christiandonatti.fwip.remote.NetUris.isNet(old) && !io.github.christiandonatti.fwip.data.GistPlace.isGist(old) && old !in repository.folders()) {
             runCatching {
                 getApplication<Application>().contentResolver.releasePersistableUriPermission(
                     old,

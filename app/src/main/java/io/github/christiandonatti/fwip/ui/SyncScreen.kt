@@ -52,6 +52,7 @@ class SyncActions(
     val uploadTo: (Uri?) -> Unit = {},
     val uploadNow: () -> Unit = {},
     val uploadWifi: (Boolean) -> Unit = {},
+    val github: GitHubActions = GitHubActions(),
 )
 
 /**
@@ -87,7 +88,8 @@ fun SyncSettings(
 
             val place = info.place
             if (place == null) {
-                Label(str(R.string.sync_where))
+                GitHubSignIn(info, actions.github)
+                Label(str(R.string.sync_where_folder))
                 SheetButton(str(R.string.sync_pick_local), actions.pickLocal, leading = { FolderIcon(FwipColors.Text) })
                 // Network folders already in the library first, then the root of each network server.
                 val netFolders = folders.filter(NetUris::isNet)
@@ -108,7 +110,11 @@ fun SyncSettings(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(str(R.string.sync_with), style = MaterialTheme.typography.labelSmall, color = FwipColors.Amber)
-                    Text(folderLabel(place, servers), style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        if (io.github.christiandonatti.fwip.data.GistPlace.isGist(place)) str(R.string.gh_place, info.githubUser.orEmpty()).trimEnd(' ', '·')
+                        else folderLabel(place, servers),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                     Text(
                         if (info.lastSync > 0) str(R.string.sync_last, android.text.format.DateUtils.getRelativeTimeSpanString(info.lastSync).toString())
                         else str(R.string.sync_never),
@@ -138,6 +144,7 @@ fun SyncSettings(
                     )
                     PillButton(str(R.string.sync_stop), actions.stop, style = PillStyle.Ghost, height = 46.dp)
                 }
+                if (io.github.christiandonatti.fwip.data.GistPlace.isGist(place)) GitHubConnected(info, actions.github)
             }
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(FwipColors.Stroke))

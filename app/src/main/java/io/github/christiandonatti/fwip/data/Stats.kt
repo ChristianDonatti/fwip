@@ -16,6 +16,11 @@ data class DayStats(
 ) {
     val allMillis: Long get() = millis + bookMillis
     val allPages: Int get() = pages + bookPages
+
+    operator fun plus(o: DayStats) = DayStats(
+        millis + o.millis, pages + o.pages, finished + o.finished,
+        bookMillis + o.bookMillis, bookPages + o.bookPages, bookFinished + o.bookFinished,
+    )
 }
 
 /**
@@ -23,7 +28,7 @@ data class DayStats(
  * turned (at most a few minutes per page), so a reader left open on the nightstand does not
  * add hours.
  */
-class ReadingStats(dir: File) {
+class ReadingStats(private val dir: File) {
     private val file = File(dir, "stats.json")
     private val days: MutableMap<String, DayStats> = load()
 
@@ -32,9 +37,17 @@ class ReadingStats(dir: File) {
     private var lastEvent = 0L
     private var lastPage = -1
 
-    fun all(): Map<LocalDate, DayStats> = synchronized(days) {
-        days.mapNotNull { (k, v) -> runCatching { LocalDate.parse(k) }.getOrNull()?.let { it to v } }.toMap()
+    /** Every day, with the reading done on the other synced devices added in. */
+    fun all(): Map<LocalDate, DayStats> {
+        val sum = synchronized(days) { days.toMutableMap() }
+        others(dir).values.forEach { device ->
+            device.forEach { (k, v) -> sum[k] = sum[k]?.plus(v) ?: v }
+        }
+        return sum.mapNotNull { (k, v) -> runCatching { LocalDate.parse(k) }.getOrNull()?.let { it to v } }.toMap()
     }
+
+    /** Only this device's days, to share with the others. */
+    fun toJson(): JSONObject = synchronized(days) { daysToJson(days) }
 
     private fun add(millis: Long = 0, pages: Int = 0, finished: Int = 0, book: Boolean = sessionBook) {
         synchronized(days) {
@@ -73,24 +86,47 @@ class ReadingStats(dir: File) {
         sessionComic = null
     }
 
-    private fun load(): MutableMap<String, DayStats> = runCatching {
-        val o = JSONObject(file.readText())
-        o.keys().asSequence().associateWith { k ->
-            o.getJSONObject(k).let { DayStats(it.optLong("ms"), it.optInt("pages"), it.optInt("done"), it.optLong("bms"), it.optInt("bpages"), it.optInt("bdone")) }
-        }.toMutableMap()
-    }.getOrDefault(mutableMapOf())
+    private fun load(): MutableMap<String, DayStats> = runCatching { daysFromJson(JSONObject(file.readText())) }.getOrDefault(mutableMapOf())
 
     private fun save() {
-        val o = JSONObject()
-        days.forEach { (k, v) ->
-            val d = JSONObject().put("ms", v.millis).put("pages", v.pages).put("done", v.finished)
-            if (v.bookMillis > 0 || v.bookPages > 0 || v.bookFinished > 0) d.put("bms", v.bookMillis).put("bpages", v.bookPages).put("bdone", v.bookFinished)
-            o.put(k, d)
-        }
-        runCatching { file.writeText(o.toString()) }
+        runCatching { file.writeText(daysToJson(days).toString()) }
     }
 
     companion object {
+        private fun othersFile(dir: File) = File(dir, "stats_others.json")
+
+        fun daysFromJson(o: JSONObject): MutableMap<String, DayStats> = o.keys().asSequence().associateWith { k ->
+            o.getJSONObject(k).let { DayStats(it.optLong("ms"), it.optInt("pages"), it.optInt("done"), it.optLong("bms"), it.optInt("bpages"), it.optInt("bdone")) }
+        }.toMutableMap()
+
+        fun daysToJson(days: Map<String, DayStats>): JSONObject {
+            val o = JSONObject()
+            days.forEach { (k, v) ->
+                val d = JSONObject().put("ms", v.millis).put("pages", v.pages).put("done", v.finished)
+                if (v.bookMillis > 0 || v.bookPages > 0 || v.bookFinished > 0) d.put("bms", v.bookMillis).put("bpages", v.bookPages).put("bdone", v.bookFinished)
+                o.put(k, d)
+            }
+            return o
+        }
+
+        /** The other devices' days, by device file name, as last synced. */
+        fun others(dir: File): Map<String, Map<String, DayStats>> = runCatching {
+            val o = JSONObject(othersFile(dir).readText())
+            o.keys().asSequence().associateWith { daysFromJson(o.getJSONObject(it)) }
+        }.getOrDefault(emptyMap())
+
+        /** Keeps what the other devices read (each replaces its own earlier copy). */
+        @Synchronized
+        fun saveOthers(dir: File, incoming: Map<String, JSONObject>) {
+            if (incoming.isEmpty()) return
+            val o = runCatching { JSONObject(othersFile(dir).readText()) }.getOrDefault(JSONObject())
+            incoming.forEach { (k, v) -> o.put(k, v) }
+            runCatching { othersFile(dir).writeText(o.toString()) }
+        }
+
+        /** Forgets the other devices (when sync is turned off). */
+        fun clearOthers(dir: File) { othersFile(dir).delete() }
+
         private const val MAX_PER_PAGE = 3 * 60 * 1000L
     }
 }

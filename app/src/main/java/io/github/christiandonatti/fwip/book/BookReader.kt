@@ -814,11 +814,11 @@ private fun BookReader(
                 highlight = h,
                 onSave = { updated ->
                     val i = notes.highlights.indexOfFirst { it.id == updated.id }
-                    if (i >= 0) notes.highlights[i] = updated
+                    if (i >= 0) notes.highlights[i] = updated.copy(edited = System.currentTimeMillis())
                     notes.save(); notesVersion++; editing = null
                 },
                 onDelete = {
-                    notes.highlights.removeAll { it.id == h.id }
+                    notes.forget(h.id)
                     notes.save(); notesVersion++; editing = null
                 },
                 onDismiss = { editing = null },
@@ -985,7 +985,9 @@ internal fun isMarked(notes: BookNotes, loc: Locator): Boolean {
 
 internal fun toggleMark(notes: BookNotes, publication: Publication, loc: Locator) {
     val p = loc.locations.totalProgression ?: 0.0
-    if (!notes.marks.removeAll { kotlin.math.abs(it.progression - p) < 0.0015 }) {
+    val near = notes.marks.filter { kotlin.math.abs(it.progression - p) < 0.0015 }
+    near.forEach { notes.forget(it.id) }
+    if (near.isEmpty()) {
         notes.marks += BookMark(java.util.UUID.randomUUID().toString(), loc.toJSON().toString(), chapterTitle(publication, loc).orEmpty(), p, System.currentTimeMillis())
     }
     notes.save()

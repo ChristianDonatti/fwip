@@ -29,10 +29,12 @@ class SyncState(
     val meta: Map<String, OnlineMeta> = emptyMap(),
     /** The "Want to read" list: on or off, and when. */
     val want: Map<String, Pair<Boolean, Long>> = emptyMap(),
+    /** Books: the exact place (Readium locator), bookmarks, highlights and notes. */
+    val books: Map<String, BookSync> = emptyMap(),
 ) {
     data class SharedCollection(val id: String, val name: String, val updated: Long, val keys: List<String>)
 
-    val isEmpty: Boolean get() = progress.isEmpty() && bookmarks.isEmpty() && collections.isEmpty() && deleted.isEmpty() && meta.isEmpty() && want.isEmpty()
+    val isEmpty: Boolean get() = progress.isEmpty() && bookmarks.isEmpty() && collections.isEmpty() && deleted.isEmpty() && meta.isEmpty() && want.isEmpty() && books.isEmpty()
 
     fun toJson(): JSONObject {
         val p = JSONObject()
@@ -49,7 +51,9 @@ class SyncState(
         meta.forEach { (k, v) -> m.put(k, v.toJson()) }
         val w = JSONObject()
         want.forEach { (k, v) -> w.put(k, JSONObject().put("on", v.first).put("t", v.second)) }
-        return JSONObject().put("progress", p).put("bookmarks", b).put("collections", c).put("deleted", d).put("meta", m).put("want", w)
+        val bk = JSONObject()
+        books.forEach { (k, v) -> bk.put(k, v.toJson()) }
+        return JSONObject().put("progress", p).put("bookmarks", b).put("collections", c).put("deleted", d).put("meta", m).put("want", w).put("books", bk)
     }
 
     companion object {
@@ -83,7 +87,9 @@ class SyncState(
             o.optJSONObject("meta")?.let { m -> m.keys().forEach { k -> runCatching { meta[k] = OnlineMeta.fromJson(m.getJSONObject(k)) } } }
             val want = mutableMapOf<String, Pair<Boolean, Long>>()
             o.optJSONObject("want")?.let { w -> w.keys().forEach { k -> w.optJSONObject(k)?.let { e -> want[k] = e.optBoolean("on") to e.optLong("t") } } }
-            return SyncState(progress, bookmarks, collections, deleted, meta, want)
+            val books = mutableMapOf<String, BookSync>()
+            o.optJSONObject("books")?.let { bk -> bk.keys().forEach { k -> runCatching { books[k] = BookSync.fromJson(bk.getJSONObject(k)) } } }
+            return SyncState(progress, bookmarks, collections, deleted, meta, want, books)
         }
 
         /** This device's state, keyed for sharing. */
@@ -121,7 +127,16 @@ class SyncState(
                 val old = want[key]
                 if (old == null || w.second >= old.second) want[key] = w
             }
-            return SyncState(progress, marks, collections, repo.deletedCollections(), meta, want)
+            val books = mutableMapOf<String, BookSync>()
+            pending?.books?.let(books::putAll)
+            val app = io.github.christiandonatti.fwip.FwipApp.instance
+            comics.filter { it.format.isBook }.forEach { c ->
+                val key = keyOf[c.id] ?: return@forEach
+                val notes = io.github.christiandonatti.fwip.book.BookNotes.loadIfAny(app, c.id)?.takeIf { !it.isBlank } ?: return@forEach
+                val mine = BookSync.of(notes, repo.progressFor(c.id)?.lastRead ?: 0L)
+                books[key] = books[key]?.let { mine.mergedWith(it) } ?: mine
+            }
+            return SyncState(progress, marks, collections, repo.deletedCollections(), meta, want, books)
         }
     }
 }
@@ -133,6 +148,22 @@ class MergeResult(val changed: Boolean, val unmatched: SyncState)
 fun SyncState.applyTo(repo: LibraryRepository, bookmarks: BookmarkStore, comics: List<Comic>): MergeResult {
     val idsByKey = comics.groupBy({ it.syncKey() }, { it.id })
     var changed = false
+
+    // Books first: the exact place is taken when this side's progress is older (checked before it is replaced).
+    val leftBooks = mutableMapOf<String, BookSync>()
+    val app = io.github.christiandonatti.fwip.FwipApp.instance
+    books.forEach { (key, b) ->
+        val ids = idsByKey[key]
+        if (ids == null) { leftBooks[key] = b; return@forEach }
+        for (id in ids) {
+            val mineAt = repo.progressFor(id)?.lastRead ?: -1L
+            val notes = io.github.christiandonatti.fwip.book.BookNotes.load(app, id)
+            if (notes.merge(b.locator, b.locatorAt > mineAt, b.marks, b.highlights, b.gone)) {
+                notes.save()
+                changed = true
+            }
+        }
+    }
 
     val leftProgress = mutableMapOf<String, ReadingProgress>()
     progress.forEach { (key, p) ->
@@ -217,7 +248,7 @@ fun SyncState.applyTo(repo: LibraryRepository, bookmarks: BookmarkStore, comics:
         }
     }
 
-    return MergeResult(changed, SyncState(leftProgress, leftMarks, emptyList(), emptyMap(), leftMeta, leftWant))
+    return MergeResult(changed, SyncState(leftProgress, leftMarks, emptyList(), emptyMap(), leftMeta, leftWant, leftBooks))
 }
 
 /** Moves collection members found by a new scan out of [ComicCollection.foreign]. */
@@ -311,7 +342,11 @@ sealed interface SyncPlace {
     }
 
     companion object {
-        fun of(uri: Uri): SyncPlace = if (NetUris.isNet(uri)) Network(uri) else Local(uri)
+        fun of(uri: Uri): SyncPlace = when {
+            GistPlace.isGist(uri) -> GistPlace(uri)
+            NetUris.isNet(uri) -> Network(uri)
+            else -> Local(uri)
+        }
     }
 }
 
@@ -342,6 +377,9 @@ class SyncManager(private val context: Context, private val repo: LibraryReposit
 
     val lastSync: Long get() = prefs.getLong("last", 0L)
 
+    /** Devices asking to join the GitHub sync, as of the last sync. */
+    @Volatile var requests: List<JoinRequest> = emptyList()
+
     val devices: List<SyncDevice>
         get() = runCatching {
             val o = JSONObject(prefs.getString("devices", "{}")!!)
@@ -368,7 +406,9 @@ class SyncManager(private val context: Context, private val repo: LibraryReposit
         old?.meta?.forEach { (k, v) -> if ((left.meta[k]?.updated ?: -1) < v.updated) meta[k] = v }
         val want = (old?.want.orEmpty() + left.want).toMutableMap()
         old?.want?.forEach { (k, v) -> if ((left.want[k]?.second ?: -1) < v.second) want[k] = v }
-        savePending(SyncState(progress, marks, emptyList(), emptyMap(), meta, want))
+        val books = old?.books.orEmpty().toMutableMap()
+        left.books.forEach { (k, v) -> books[k] = books[k]?.mergedWith(v) ?: v }
+        savePending(SyncState(progress, marks, emptyList(), emptyMap(), meta, want, books))
         return result.changed
     }
 
@@ -389,18 +429,23 @@ class SyncManager(private val context: Context, private val repo: LibraryReposit
         val mine = "$deviceId.json"
         var changed = false
         val seen = JSONObject()
+        val stats = mutableMapOf<String, JSONObject>()
         for ((name, o) in target.readAll(context)) {
             if (name == mine) continue
             runCatching {
                 changed = merge(SyncState.fromJson(o.optJSONObject("state") ?: o), comics) || changed
                 seen.put(name, JSONObject().put("name", o.optString("name")).put("t", o.optLong("updated")))
+                o.optJSONObject("stats")?.let { stats[name] = it }
             }
         }
+        ReadingStats.saveOthers(context.filesDir, stats)
+        requests = (target as? GistPlace)?.requests().orEmpty()
         val out = JSONObject()
             .put("app", "fwip").put("v", 1)
             .put("device", deviceId).put("name", deviceName)
             .put("updated", System.currentTimeMillis())
             .put("state", localState(comics).toJson())
+            .put("stats", ReadingStats(context.filesDir).toJson())
         target.write(context, mine, out.toString())
         prefs.edit().putLong("last", System.currentTimeMillis()).putString("devices", seen.toString()).apply()
         return changed
@@ -450,6 +495,6 @@ fun LibraryRepository.alignTwins(all: List<Comic>, bookmarks: BookmarkStore): Bo
     val twins = all.groupBy { it.syncKey() }.values.filter { it.size > 1 }.flatten()
     if (twins.isEmpty()) return false
     val state = SyncState.local(this, bookmarks, twins, null)
-    return SyncState(state.progress, state.bookmarks, emptyList(), emptyMap(), state.meta, state.want)
+    return SyncState(state.progress, state.bookmarks, emptyList(), emptyMap(), state.meta, state.want, state.books)
         .applyTo(this, bookmarks, twins).changed
 }

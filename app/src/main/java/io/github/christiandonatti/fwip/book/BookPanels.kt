@@ -378,7 +378,7 @@ private fun ContentsPanel(
                                     style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted,
                                 )
                             }
-                            CircleIconButton(Icons.Filled.Delete, str(R.string.delete), { notes.marks.removeAll { it.id == m.id }; notes.save(); onNotesChanged() }, size = 38.dp)
+                            CircleIconButton(Icons.Filled.Delete, str(R.string.delete), { notes.forget(m.id); notes.save(); onNotesChanged() }, size = 38.dp)
                         }
                     }
                 }

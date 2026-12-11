@@ -18,6 +18,8 @@ data class BookHighlight(
     val chapter: String,
     val progression: Double,
     val created: Long,
+    /** Last change to the note or color (for sync); the creation time until edited. */
+    val edited: Long = created,
 )
 
 /**
@@ -29,6 +31,8 @@ class BookNotes private constructor(private val file: File) {
         private set
     val marks = mutableListOf<BookMark>()
     val highlights = mutableListOf<BookHighlight>()
+    /** Bookmarks and highlights removed here, by id, and when: so sync does not bring them back. */
+    val gone = mutableMapOf<String, Long>()
     /** Reading speed for this book: positions read and the time it took. */
     var positionsRead = 0
         private set
@@ -45,11 +49,12 @@ class BookNotes private constructor(private val file: File) {
                 marks += BookMark(m.getString("id"), m.getString("loc"), m.optString("ch"), m.optDouble("p", 0.0), m.optLong("t"))
             }
         }
+        o.optJSONObject("gone")?.let { g -> g.keys().forEach { gone[it] = g.optLong(it) } }
         o.optJSONArray("hl")?.let { a ->
             for (i in 0 until a.length()) a.getJSONObject(i).let { h ->
                 highlights += BookHighlight(
                     h.getString("id"), h.getString("loc"), h.optString("text"), h.optInt("color"), h.optString("note"),
-                    h.optString("ch"), h.optDouble("p", 0.0), h.optLong("t"),
+                    h.optString("ch"), h.optDouble("p", 0.0), h.optLong("t"), h.optLong("e", h.optLong("t")),
                 )
             }
         }
@@ -64,9 +69,10 @@ class BookNotes private constructor(private val file: File) {
             .put("marks", JSONArray().apply { marks.forEach { m -> put(JSONObject().put("id", m.id).put("loc", m.locator).put("ch", m.chapter).put("p", m.progression).put("t", m.created)) } })
             .put("hl", JSONArray().apply {
                 highlights.forEach { h ->
-                    put(JSONObject().put("id", h.id).put("loc", h.locator).put("text", h.text).put("color", h.color).put("note", h.note).put("ch", h.chapter).put("p", h.progression).put("t", h.created))
+                    put(JSONObject().put("id", h.id).put("loc", h.locator).put("text", h.text).put("color", h.color).put("note", h.note).put("ch", h.chapter).put("p", h.progression).put("t", h.created).put("e", h.edited))
                 }
             })
+            .put("gone", JSONObject().apply { gone.forEach { (k, v) -> put(k, v) } })
         runCatching {
             val tmp = File(file.path + ".tmp")
             tmp.writeText(o.toString())
@@ -75,6 +81,42 @@ class BookNotes private constructor(private val file: File) {
     }
 
     fun setLast(locator: String) { lastLocator = locator }
+
+    /** Removes a bookmark or highlight and remembers that it was removed. */
+    fun forget(id: String) {
+        marks.removeAll { it.id == id }
+        highlights.removeAll { it.id == id }
+        gone[id] = System.currentTimeMillis()
+    }
+
+    /** True if there is nothing worth sharing with other devices. */
+    val isBlank: Boolean get() = lastLocator == null && marks.isEmpty() && highlights.isEmpty() && gone.isEmpty()
+
+    /**
+     * Brings in another device's bookmarks, highlights and removals: the newest version of each
+     * one wins. [locator] replaces the place only when [takeLocator]. Returns whether anything changed.
+     */
+    @Synchronized
+    fun merge(locator: String?, takeLocator: Boolean, otherMarks: List<BookMark>, otherHighlights: List<BookHighlight>, otherGone: Map<String, Long>): Boolean {
+        var changed = false
+        if (takeLocator && locator != null && locator != lastLocator) { lastLocator = locator; changed = true }
+        otherGone.forEach { (id, t) ->
+            if ((gone[id] ?: -1L) < t) gone[id] = t
+            if (marks.removeAll { it.id == id && it.created <= t }) changed = true
+            if (highlights.removeAll { it.id == id && it.edited <= t }) changed = true
+        }
+        for (m in otherMarks) {
+            if ((gone[m.id] ?: -1L) >= m.created || marks.any { it.id == m.id }) continue
+            marks += m; changed = true
+        }
+        for (h in otherHighlights) {
+            if ((gone[h.id] ?: -1L) >= h.edited) continue
+            val i = highlights.indexOfFirst { it.id == h.id }
+            if (i < 0) { highlights += h; changed = true }
+            else if (highlights[i].edited < h.edited) { highlights[i] = h; changed = true }
+        }
+        return changed
+    }
 
     fun addReading(positions: Int, ms: Long) {
         positionsRead += positions
@@ -141,10 +183,16 @@ class BookNotes private constructor(private val file: File) {
             return v
         }
 
-        fun load(context: Context, bookId: String): BookNotes {
+        private fun fileFor(context: Context, bookId: String): File {
             val name = java.security.MessageDigest.getInstance("SHA-1").digest(bookId.toByteArray()).joinToString("") { "%02x".format(it) }
-            return BookNotes(File(dir(context), "$name.json")).apply { load() }
+            return File(dir(context), "$name.json")
         }
+
+        fun load(context: Context, bookId: String): BookNotes = BookNotes(fileFor(context, bookId)).apply { load() }
+
+        /** Only if this book was ever opened here. */
+        fun loadIfAny(context: Context, bookId: String): BookNotes? =
+            fileFor(context, bookId).takeIf { it.exists() }?.let { BookNotes(it).apply { load() } }
 
         /** "1 h 05 min", "12 min", "less than a minute". */
         fun timeLabel(minutes: Double, lessThanMinute: String): String {

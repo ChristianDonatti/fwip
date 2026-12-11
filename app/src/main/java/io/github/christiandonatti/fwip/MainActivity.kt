@@ -160,6 +160,14 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         uploadTo = { io.github.christiandonatti.fwip.data.NasUpload.setTarget(this, it) },
                         uploadNow = { io.github.christiandonatti.fwip.data.NasUpload.schedule(this) },
                         uploadWifi = { io.github.christiandonatti.fwip.data.NasUpload.setWifiOnly(this, it) },
+                        github = io.github.christiandonatti.fwip.ui.GitHubActions(
+                            signIn = viewModel::githubSignIn,
+                            cancel = viewModel::githubCancel,
+                            paste = viewModel::githubPaste,
+                            pairCode = viewModel::githubPairCode,
+                            answer = viewModel::githubAnswer,
+                            checkRequests = viewModel::githubCheckRequests,
+                        ),
                     )
                 }
 
