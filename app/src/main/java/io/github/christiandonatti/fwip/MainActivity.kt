@@ -7,6 +7,8 @@ import io.github.christiandonatti.fwip.data.isBook
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.compositionContext
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -38,10 +40,18 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** The pace of every Compose animation in the app: none on e-ink, the system's elsewhere. */
+private object FwipMotion : androidx.compose.ui.MotionDurationScale {
+    @Volatile var system = 1f
+    override val scaleFactor: Float
+        get() = if (io.github.christiandonatti.fwip.ui.EReader.active) 0f else system
+}
+
 class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private val viewModel: FwipViewModel by viewModels()
 
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -56,6 +66,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (savedInstanceState == null) handleOpenIntent(intent)
         val ui = UiSettings.get(this)
         ui.apply()
+        // Compose's animations run on a clock Fwip sets: on an e-ink screen every animation jumps
+        // straight to its end (each frame of a slide or fade would be another smear on the screen),
+        // elsewhere they follow the system's animation speed as usual.
+        io.github.christiandonatti.fwip.ui.EReader.init(this)
+        FwipMotion.system = runCatching {
+            android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        runCatching {
+            val decor = window.decorView
+            decor.compositionContext = decor.createLifecycleAwareWindowRecomposer(FwipMotion, lifecycle)
+        }
 
         setContent {
             // Every setting that changes colours or fonts re-applies the look.
@@ -358,6 +379,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.onResume()
+        FwipMotion.system = runCatching {
+            android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

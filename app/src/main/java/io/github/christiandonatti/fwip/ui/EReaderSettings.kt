@@ -32,10 +32,22 @@ fun EReaderSettings() {
                 str(R.string.ereader_pages), EReader.Pages.entries, EReader.pages, { it.label },
                 EReader::updatePages, key = "ereaderPages", hint = EReader.pages.description,
             )
+            if (EReader.pages == EReader.Pages.Auto || EReader.pages == EReader.Pages.Color) Choice(
+                str(R.string.ereader_boost), EReader.Boost.entries, EReader.boost, { it.label },
+                EReader::updateBoost, key = "ereaderBoost", hint = str(R.string.ereader_boost_hint),
+            )
+            if (EReader.pages == EReader.Pages.Auto || EReader.pages == EReader.Pages.Grey) io.github.christiandonatti.fwip.reader.Toggle(
+                str(R.string.ereader_smooth), str(R.string.ereader_smooth_hint),
+                EReader.smoothGreys, EReader::updateSmoothGreys, key = "ereaderSmooth",
+            )
             Choice(
                 str(R.string.ereader_flash), listOf(0, 3, 6, 10, 20), EReader.flashEvery,
                 { if (it == 0) str(R.string.ereader_flash_never) else str(R.string.ereader_flash_n, it) },
                 EReader::updateFlashEvery, key = "ereaderFlash", hint = str(R.string.ereader_flash_hint),
+            )
+            io.github.christiandonatti.fwip.reader.Toggle(
+                str(R.string.ereader_flash_close), str(R.string.ereader_flash_close_hint),
+                EReader.flashOnClose, EReader::updateFlashOnClose, key = "ereaderFlashClose",
             )
             io.github.christiandonatti.fwip.reader.Toggle(
                 str(R.string.ereader_start_panels), str(R.string.ereader_start_panels_hint),

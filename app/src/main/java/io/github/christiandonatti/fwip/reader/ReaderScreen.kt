@@ -275,9 +275,12 @@ private fun Reader(
     val view: ComicSource = remember(source, pageMap) { if (pageMap.identity) source else SplitSource(source, pageMap) }
     val shownWide = if (pageMap.identity) wide else emptySet()
 
+    val eReader = io.github.christiandonatti.fwip.ui.EReader
     val filters = PageFilters(
         settings.fixColors, settings.denoise, settings.sharpness, light.ink,
-        eink = if (io.github.christiandonatti.fwip.ui.EReader.active) io.github.christiandonatti.fwip.ui.EReader.pages else io.github.christiandonatti.fwip.ui.EReader.Pages.Off,
+        eink = if (eReader.active) eReader.pages else io.github.christiandonatti.fwip.ui.EReader.Pages.Off,
+        einkBoost = eReader.boost,
+        einkDither = eReader.active && eReader.smoothGreys,
     )
     val cache = remember(view, settings.cropMargins, filters) { PageCache(view, settings.cropMargins, PageCache.budgetFor(context), filters) }
     DisposableEffect(cache) { onDispose { cache.clear() } }
@@ -660,8 +663,7 @@ private fun Reader(
         // Front light over the pages: warmth, the veil below the minimum, the matte e-ink film
         // (the controls stay true to colour).
         ReadingLightLayer(light)
-        val ereader = io.github.christiandonatti.fwip.ui.EReader
-        if (ereader.active && ereader.flashEvery > 0) InkFlash(spread / ereader.flashEvery, true) else InkFlash(spread, light.inkFlash)
+        ReaderFlash(spread, chrome || showSettings || showPages || showEnd, light.inkFlash)
         if (!chrome) ReadingStatus(light.showClock, light.showBattery)
 
         // Spotlight on the panel or balloon being read.
