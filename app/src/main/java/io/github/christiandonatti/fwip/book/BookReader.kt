@@ -98,7 +98,6 @@ import androidx.fragment.app.commitNow
 import io.github.christiandonatti.fwip.R
 import io.github.christiandonatti.fwip.data.BookSources
 import io.github.christiandonatti.fwip.data.Comic
-import io.github.christiandonatti.fwip.reader.InkFlash
 import io.github.christiandonatti.fwip.reader.InkLook
 import io.github.christiandonatti.fwip.reader.LightSettings
 import io.github.christiandonatti.fwip.reader.ReaderKeys
@@ -172,6 +171,10 @@ suspend fun openBook(context: Context, comic: Comic): OpenedBook = withContext(D
 
 /** Page and text colours for the current book theme, made e-ink-like when the e-ink look is on. */
 internal fun pageColors(theme: BookTheme, ink: InkLook): Pair<Int, Int> = when {
+    // On a real e-ink screen the text is pure black (or pure white on black): the screen's own
+    // greys already soften it, and any grey in the letters costs sharpness.
+    io.github.christiandonatti.fwip.ui.EReader.active ->
+        if (theme.dark) 0xFF000000.toInt() to 0xFFFFFFFF.toInt() else theme.background to 0xFF000000.toInt()
     ink == InkLook.Off -> theme.background to theme.text
     theme.dark -> 0xFF1B1B1C.toInt() to 0xFFCFCCC4.toInt()
     else -> 0xFFE6E3DA.toInt() to 0xFF1E1E21.toInt()
@@ -649,8 +652,7 @@ private fun BookReader(
 
         val pos = locator?.let { positionIndex(book, it) } ?: 0
         ReadingLightLayer(light)
-        val ereader = io.github.christiandonatti.fwip.ui.EReader
-        if (ereader.active && ereader.flashEvery > 0) InkFlash(pos / ereader.flashEvery, true) else InkFlash(pos, light.inkFlash)
+        io.github.christiandonatti.fwip.reader.ReaderFlash(pos, chrome || panel != null || editing != null || showEnd, light.inkFlash)
 
         // ---------- The quiet line at the bottom (tap to change what it shows) ----------
         if (!chrome && panel == null) {
@@ -658,7 +660,7 @@ private fun BookReader(
             Text(
                 progressLabel(settings.progress, book, locator, notes),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (book3d) Color.White.copy(alpha = 0.85f) else Color(pageColors(settings.theme, ink).second).copy(alpha = 0.55f),
+                color = if (book3d) Color.White.copy(alpha = 0.85f) else Color(pageColors(settings.theme, ink).second).copy(alpha = if (io.github.christiandonatti.fwip.ui.EReader.active) 0.85f else 0.55f),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)

@@ -414,13 +414,24 @@ fun askFocusAccess(context: Context) {
  * page. [trigger] is anything that changes with the page.
  */
 @Composable
-fun InkFlash(trigger: Any?, enabled: Boolean) {
+fun InkFlash(trigger: Any?, enabled: Boolean, hard: Boolean = false) {
     val black = remember { Animatable(0f) }
     val white = remember { Animatable(0f) }
     var first by remember { mutableStateOf(true) }
     LaunchedEffect(trigger) {
         if (first) { first = false; return@LaunchedEffect }
         if (!enabled) return@LaunchedEffect
+        if (hard) {
+            // On a real e-ink screen: solid black, then solid white, each held long enough for
+            // the screen to draw it, and no fade (every grey step of a fade is a new smear).
+            black.snapTo(1f)
+            delay(150)
+            black.snapTo(0f)
+            white.snapTo(1f)
+            delay(150)
+            white.snapTo(0f)
+            return@LaunchedEffect
+        }
         black.snapTo(0.85f)
         delay(70)
         black.snapTo(0f)
@@ -430,9 +441,32 @@ fun InkFlash(trigger: Any?, enabled: Boolean) {
     if (black.value > 0f || white.value > 0f) {
         Canvas(Modifier.fillMaxSize()) {
             if (black.value > 0f) drawRect(Color.Black.copy(alpha = black.value))
-            if (white.value > 0f) drawRect(Color(0xFFF2F0EA).copy(alpha = white.value))
+            if (white.value > 0f) drawRect((if (hard) Color.White else Color(0xFFF2F0EA)).copy(alpha = white.value))
         }
     }
+}
+
+/**
+ * The readers' screen cleaning. On a real e-ink screen: a hard blink every few pages (as set in
+ * Settings > E-reader) and one when a menu or panel closes ([overlayOpen] goes back to false),
+ * since what was drawn over the page leaves its shadow. Elsewhere: the imitated blink, if chosen.
+ */
+@Composable
+fun ReaderFlash(position: Int, overlayOpen: Boolean, imitation: Boolean) {
+    val ereader = io.github.christiandonatti.fwip.ui.EReader
+    if (!ereader.active) { InkFlash(position, imitation); return }
+    var closes by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(overlayOpen) {
+        if (overlayOpen) wasOpen = true
+        else if (wasOpen) {
+            wasOpen = false
+            // A moment for the menu to be gone from the screen first.
+            if (ereader.flashOnClose) { delay(80); closes++ }
+        }
+    }
+    val every = ereader.flashEvery
+    InkFlash(Pair(if (every > 0) position / every else 0, closes), true, hard = true)
 }
 
 /** A small clock and battery level at the top of the page, like an e-reader's. */
