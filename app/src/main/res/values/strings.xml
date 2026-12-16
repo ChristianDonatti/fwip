@@ -1124,4 +1124,6 @@
     <string name="gh_denied">Access was refused on GitHub.</string>
     <string name="gh_expired">The code expired. Try again.</string>
     <string name="gh_wait_expired">No device approved in time. Try again.</string>
+    <string name="news_github_sync">Sync through GitHub</string>
+    <string name="news_github_sync_text">Your place, bookmarks, collections, book notes and reading stats now go between your devices through a secret, encrypted gist in your GitHub account. Only reading data travels; the comics stay where they are.</string>
 </resources>

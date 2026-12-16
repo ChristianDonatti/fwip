@@ -1123,4 +1123,6 @@
     <string name="gh_denied">O acesso foi recusado no GitHub.</string>
     <string name="gh_expired">O código expirou. Tente de novo.</string>
     <string name="gh_wait_expired">Nenhum aparelho aprovou a tempo. Tente de novo.</string>
+    <string name="news_github_sync">Sincronização pelo GitHub</string>
+    <string name="news_github_sync_text">Onde você parou, marcadores, coleções, notas dos livros e estatísticas agora passam entre os aparelhos por um gist secreto e criptografado da sua conta do GitHub. Só os dados de leitura viajam; as HQs ficam onde estão.</string>
 </resources>

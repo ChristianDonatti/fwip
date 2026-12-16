@@ -64,6 +64,7 @@ object WhatsNew {
         NewsItem(5, GroupGlyph.Book, R.string.news_shut, R.string.news_shut_text, null),
         NewsItem(5, GroupGlyph.Palette, R.string.news_touches, R.string.news_touches_text, null),
         NewsItem(6, GroupGlyph.Reader, R.string.news_ereader, R.string.news_ereader_text, "ereader/ereaderMode"),
+        NewsItem(7, GroupGlyph.Sync, R.string.news_github_sync, R.string.news_github_sync_text, "sync/sync"),
     )
 
     val latest: Int get() = items.maxOf { it.batch }
