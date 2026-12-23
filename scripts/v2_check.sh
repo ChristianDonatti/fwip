@@ -51,7 +51,9 @@ for n in range(6):
 z.close()
 PY
 
-# ================= Tablet lying down =================
+# [parts:phone,eink] in the commit message walks only those screens.
+PARTS=$(git log -1 --format=%B | grep -o '\[parts:[a-z,]*\]' | sed 's/.*://;s/]//'); PARTS=${PARTS:-tablet,upright,phone,eink}
+part() { case ",$PARTS," in *,$1,*) return 0;; esac; return 1; }
 screen 1920 1200 240
 adb shell pm clear $APP
 adb shell "run-as $APP mkdir -p files/Baixadas shared_prefs"
@@ -65,17 +67,19 @@ for k in $(seq 1 10); do tap 1840 600 1; done
 shot t00-end-card 2
 back; back
 openb PepperCarrot_02.cbz; tap 1840 600; tap 1840 600; back
+
+if part tablet; then
 restart 14
 shot t01-home 2; up; shot t02-home-more 1
 crashes home
 ui '^Library\|'; shot t03-library
 for v in Series Publishers Folders; do ui "^$v\\|"; shot t04-library-$v; done
-ui '^Issues\|'; ui '\|(Order|Sort).*|^Title'; shot t05-sort
+ui '^Issues\|'; ui '^Order'; shot t05-sort
 back 1; has '^Library\|' || restart 12
 crashes library
 ui '\|Settings$'; shot t10-settings
-for p in Comics Books Light Appearance Library Sync About; do
-  ui "^$p\\|"; shot t11-settings-$p
+for p in Comic Light Appearance Library Sync About; do
+  ui "^$p[^|]*\\|"; shot t11-settings-$p
 done
 crashes settings
 restart 12
@@ -97,24 +101,29 @@ prefs fwip_reader comic3d=true
 for sc in Fireplace Beach Mountain Night; do stopapp; prefs fwip_books scene=$sc ambientSound=false; openb PepperCarrot_01.cbz 10; tap 1840 600 3; shot t30-place-$sc 1; done
 crashes places
 
-# ================= Tablet upright =================
+fi
+
+if part upright; then
 screen 1200 1920 240
 for sc in Desk Library Fireplace Mountain Park Rain Beach Night; do stopapp; prefs fwip_books scene=$sc ambientSound=false book3d=true; openb PepperCarrot_01.cbz 10; tap 1140 960 3; shot u01-place-$sc 1; done
 prefs fwip_reader comic3d=false
 restart 14; shot u02-home 2; ui '^Library\|'; shot u03-library
 crashes upright
 
-# ================= Phone =================
+fi
+
+if part phone; then
+prefs fwip_reader comic3d=false; stopapp
 screen 1080 2400 420
 restart 14
-shot p01-home 2; up; shot p02-home-more 1
+shot p01-home 2; up; up; shot p02-home-more 1
 ui '^Library\|'; shot p03-library
 timeout 20 adb shell input swipe 540 900 540 1700 700 & sleep 0.6; timeout 20 adb exec-out screencap -p > $OUT/p04-pull.png; wait $!; sleep 3
 ui '^Series\|'; shot p05-library-series
 ui '^Books\|'; shot p06-books
 ui '^Comics\|'; sleep 1
 ui '\|Settings$'; shot p10-settings
-for p in Comics Light Appearance Library Sync; do ui "^$p\\|"; shot p11-settings-$p; back 1.5; done
+for p in Comic Light Appearance Library Sync; do ui "^$p[^|]*\\|"; shot p11-settings-$p; back 1.5; done
 crashes phone-library
 restart 10
 openb PepperCarrot_03.cbz; shot p20-reader 1
@@ -131,7 +140,9 @@ ui '^Aa\||\|Reading settings$|\|Text and page'; shot p33-book-panel; up; shot p3
 prefs fwip_reader comic3d=false
 crashes phone-reader
 
-# ================= E-reader =================
+fi
+
+if part eink; then
 stopapp; screen 1072 1448 300
 prefs fwip_ereader mode=On
 restart 16
@@ -147,4 +158,5 @@ ui '\|Reading settings$'; shot e12-panel
 back 1; back
 openb Dom_Casmurro.epub 16; tap 1010 724 2; shot e13-book 1
 crashes eink-reader
+fi
 note done

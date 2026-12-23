@@ -376,9 +376,10 @@ fun ShelfCard(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted, maxLines = 1)
         }
         // How far into the series: whole issues read, plus the part of the one being read.
-        if (shelf is io.github.christiandonatti.fwip.data.Shelf.Series && items.size > 1) {
+        if (shelf is io.github.christiandonatti.fwip.data.Shelf.Series) {
             val done = items.sumOf { i -> (if (i.progress?.finished == true) 1f else i.progress?.fraction ?: 0f).toDouble() }.toFloat() / items.size
-            if (done > 0f) SeriesProgressBar(done, tint ?: FwipColors.Amber)
+            // Nothing read yet keeps the bar's place, so every card in a row has the same height.
+            if (done > 0f && items.size > 1) SeriesProgressBar(done, tint ?: FwipColors.Amber) else Spacer(Modifier.height(4.dp))
         }
     }
 }

@@ -726,6 +726,8 @@ private fun PullToRefresh(scanning: Boolean, onRefresh: () -> Unit, enabled: Boo
 
 @Composable
 private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit) {
+    // Four of them have to fit beside a button on a phone.
+    val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 600
     Row(
         Modifier
             .clip(CircleShape)
@@ -742,7 +744,7 @@ private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, o
                     .clip(CircleShape)
                     .background(if (on) FwipColors.Text else Color.Transparent)
                     .clickable(role = Role.Tab) { onPick(t) }
-                    .padding(horizontal = 16.dp),
+                    .padding(horizontal = if (narrow) 11.dp else 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(label(t), maxLines = 1, style = MaterialTheme.typography.labelMedium, color = if (on) FwipColors.Ink else FwipColors.TextSoft)

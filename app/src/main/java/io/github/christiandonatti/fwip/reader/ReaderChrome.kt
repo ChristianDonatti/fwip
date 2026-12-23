@@ -260,8 +260,16 @@ internal fun ReaderChrome(
             ) {
                 CircleIconButton(Icons.Filled.ArrowBack, str(R.string.back_to_library), onBack, size = 44.dp)
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(pageLabel, style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
+                    // On a phone the buttons leave little room: the name takes two lines, so its number
+                    // is not cut, and the page is already told in the bar below.
+                    val pageBelow = spreadCount > 1 && guide == null
+                    Text(
+                        title,
+                        style = if (roomy) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
+                        maxLines = if (roomy || !pageBelow) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (roomy || !pageBelow) Text(pageLabel, style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted, maxLines = 1)
                 }
                 DrawnIconButton(str(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark), onBookmark, on = bookmarked) {
                     BookmarkIcon(it, filled = bookmarked)
