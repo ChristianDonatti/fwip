@@ -322,6 +322,7 @@ fun typographyFor(font: TitleFont): Typography {
 
 /** Wraps the app: colours and fonts come from [FwipColors], which the look settings fill in. */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun FwipTheme(content: @Composable () -> Unit) {
     val font = FwipColors.titleFont
     val typography = remember(font) { typographyFor(font) }
@@ -345,6 +346,12 @@ fun FwipTheme(content: @Composable () -> Unit) {
     }
     MaterialTheme(colorScheme = scheme, typography = typography) {
         // Text drawn outside a Surface would otherwise default to black.
-        CompositionLocalProvider(LocalContentColor provides FwipColors.Text, content = content)
+        // On e-ink a press shows no ripple: its spreading circle is a dozen smeared frames.
+        CompositionLocalProvider(
+            LocalContentColor provides FwipColors.Text,
+            androidx.compose.material3.LocalRippleConfiguration provides
+                if (io.github.christiandonatti.fwip.ui.EReader.active) null else androidx.compose.material3.RippleConfiguration(),
+            content = content,
+        )
     }
 }
