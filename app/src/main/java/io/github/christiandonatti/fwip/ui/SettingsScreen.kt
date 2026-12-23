@@ -311,7 +311,7 @@ fun SettingsScreen(
                 if (g == null) {
                     GroupList(state, null, onPick = ::pick, onClose = onClose, modifier = Modifier.fillMaxSize().then(backLayer), gutter = gutter)
                 } else {
-                    Box(Modifier.fillMaxSize().then(backLayer).background(FwipColors.Ink)) {
+                    Box(Modifier.fillMaxSize().then(backLayer)) {
                         CompositionLocalProvider(LocalSettingHighlight provides highlight) {
                             GroupPage(g, state, actions, serverActions, syncActions, gutter, wide = false, onBack = ::leave, onBrowse = onBrowse, onOpen = { pick(it, null) })
                         }

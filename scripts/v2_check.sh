@@ -51,8 +51,8 @@ for n in range(6):
 z.close()
 PY
 
-# [parts:phone,eink] in the commit message walks only those screens.
-PARTS=$(git log -1 --format=%B | grep -o '\[parts:[a-z,]*\]' | sed 's/.*://;s/]//'); PARTS=${PARTS:-tablet,upright,phone,eink}
+# [parts:phone2,eink] in the commit message walks only those screens.
+PARTS=$(git log -1 --format=%B | grep -o '\[parts:[a-z,]*\]' | sed 's/.*://;s/]//'); PARTS=${PARTS:-tablet,upright,phone,phone2,eink}
 part() { case ",$PARTS," in *,$1,*) return 0;; esac; return 1; }
 screen 1920 1200 240
 adb shell pm clear $APP
@@ -130,8 +130,17 @@ openb PepperCarrot_03.cbz; shot p20-reader 1
 tap 540 1200; shot p21-chrome 1
 ui '\|Reading settings$'; shot p22-panel; up; shot p23-panel-more 1
 back 1; back
+fi
+
+if part phone2; then
+screen 1080 2400 420
+restart 16
+shot p02-home-a 1
+timeout 20 adb shell input swipe 540 1800 540 600 1500 & sleep 1; timeout 20 adb exec-out screencap -p > $OUT/p02-home-b-mid.png; wait $!; shot p02-home-c 1
+timeout 20 adb shell input swipe 900 1500 900 500 700; shot p02-home-d 1
+timeout 20 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"
 prefs fwip_reader turn2=Scroll; stopapp; openb Long_Strip_01.cbz 10; shot p24-webtoon 1
-timeout 20 adb shell input tap 540 1200 & timeout 20 adb shell input tap 540 1200; wait; shot p25-webtoon-zoom 1
+timeout 20 adb shell "input tap 540 1200; input tap 540 1200"; sleep 1; shot p25-webtoon-zoom 1
 prefs fwip_reader comic3d=true
 for sc in Library Fireplace Rain Beach; do stopapp; prefs fwip_books scene=$sc ambientSound=false book3d=true; openb PepperCarrot_01.cbz 10; tap 1000 1200 3; shot p30-place-$sc 1; done
 stopapp; openb Dom_Casmurro.epub 18; tap 1000 1200 3; shot p31-book3d 1

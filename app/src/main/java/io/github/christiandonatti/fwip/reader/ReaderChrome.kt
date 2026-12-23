@@ -259,13 +259,13 @@ internal fun ReaderChrome(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircleIconButton(Icons.Filled.ArrowBack, str(R.string.back_to_library), onBack, size = 44.dp)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Column(Modifier.weight(1f).padding(horizontal = if (roomy) 12.dp else 8.dp)) {
                     // On a phone the buttons leave little room: the name takes two lines, so its number
                     // is not cut, and the page is already told in the bar below.
                     val pageBelow = spreadCount > 1 && guide == null
                     Text(
                         title,
-                        style = if (roomy) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
+                        style = if (roomy) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium,
                         maxLines = if (roomy || !pageBelow) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
