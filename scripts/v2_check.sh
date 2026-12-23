@@ -51,8 +51,8 @@ for n in range(6):
 z.close()
 PY
 
-# [parts:phone2,eink] in the commit message walks only those screens.
-PARTS=$(git log -1 --format=%B | grep -o '\[parts:[a-z,]*\]' | sed 's/.*://;s/]//'); PARTS=${PARTS:-tablet,upright,phone,phone2,eink}
+# [parts:reading,eink] in the commit message walks only those screens.
+PARTS=$(git log -1 --format=%B | grep -o '\[parts:[a-z,]*\]' | sed 's/.*://;s/]//'); PARTS=${PARTS:-tablet,upright,phone,reading,eink}
 part() { case ",$PARTS," in *,$1,*) return 0;; esac; return 1; }
 screen 1920 1200 240
 adb shell pm clear $APP
@@ -132,7 +132,7 @@ ui '\|Reading settings$'; shot p22-panel; up; shot p23-panel-more 1
 back 1; back
 fi
 
-if part phone2; then
+if part reading; then
 screen 1080 2400 420
 restart 16
 shot p02-home-a 1
