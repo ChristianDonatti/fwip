@@ -335,9 +335,10 @@ private fun BookReader(
     val publication = book.publication
     val language = publication.metadata.languages.firstOrNull()
 
-    // Where to start: the exact place saved last time, else the page the library knows.
+    // Where to start: the exact place saved last time, else the page the library knows. A book read
+    // to the end, or started over, opens on its first page.
     val initial = remember {
-        notes.lastLocator?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
+        notes.lastLocator?.takeIf { startPage > 0 }?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
             ?: book.positions.flatten().getOrNull(startPage)
     }
 
@@ -411,7 +412,7 @@ private fun BookReader(
     ImmersiveBars(visible = chrome || panel != null)
     val feedback = io.github.christiandonatti.fwip.reader.rememberTurnFeedback()
     val reader = remember { ReaderSettings.get(context) }
-    turner.onTurned = { feedback.turn(reader.turnHaptic, reader.turnSound, reader.soundKind) }
+    turner.onTurned = { feedback.turn(reader.turnHaptic, reader.turnSound) }
     turner.enabled = (book3d || settings.turn == BookTurn.Paper) && !reduceMotion
     // Ambient sound of the scene, only while reading in 3D and the app is in front.
     val ambient = io.github.christiandonatti.fwip.book.scene.AmbientSound.shared
@@ -615,9 +616,13 @@ private fun BookReader(
                 if (lastPos >= 0 && pos > lastPos && pos - lastPos <= 3 && now - lastAt in 3_000L..240_000L) notes.addReading(pos - lastPos, now - lastAt)
                 if (pos != lastPos) { lastPos = pos; lastAt = now }
                 if (now - lastSave > 4_000) { notes.save(); lastSave = now }
-                onProgress(pos, book.total)
+                // The last page on screen may begin one position before the last.
+                val end = atBookEnd(publication, loc) && pos >= book.total - 2 && book.total > 2
+                onProgress(if (end) book.total - 1 else pos, book.total)
             }
         }
+        // Turning past the last page is finishing the book, wherever the last position falls.
+        LaunchedEffect(showEnd) { if (showEnd) onProgress(book.total - 1, book.total) }
         DisposableEffect(Unit) { onDispose { notes.save() } }
         // Highlights, and the paragraph being read aloud.
         LaunchedEffect(nav, notesVersion) {
@@ -652,11 +657,11 @@ private fun BookReader(
 
         val pos = locator?.let { positionIndex(book, it) } ?: 0
         ReadingLightLayer(light)
-        io.github.christiandonatti.fwip.reader.ReaderFlash(pos, chrome || panel != null || editing != null || showEnd, light.inkFlash)
+        io.github.christiandonatti.fwip.reader.ReaderFlash(pos, chrome || panel != null || editing != null || showEnd)
 
         // ---------- The quiet line at the bottom (tap to change what it shows) ----------
         if (!chrome && panel == null) {
-            ReadingStatus(light.showClock, light.showBattery)
+            ReadingStatus(light.showClock)
             Text(
                 progressLabel(settings.progress, book, locator, notes),
                 style = MaterialTheme.typography.labelSmall,

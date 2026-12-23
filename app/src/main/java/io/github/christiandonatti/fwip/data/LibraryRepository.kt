@@ -58,10 +58,10 @@ class LibraryRepository(private val context: Context) {
 
     private val seenFile = File(context.filesDir, "seen.json")
     private val seen: MutableMap<String, Long> by lazy {
-        runCatching {
-            val o = JSONObject(seenFile.readText())
-            o.keys().asSequence().associateWith { o.getLong(it) }.toMutableMap()
-        }.getOrDefault(mutableMapOf())
+        SafeFile.read(seenFile) {
+            val o = JSONObject(it)
+            o.keys().asSequence().associateWith { k -> o.getLong(k) }.toMutableMap()
+        } ?: mutableMapOf()
     }
 
     /** When [comic] first appeared in the library (0 for comics that were there before this was kept). */
@@ -72,10 +72,10 @@ class LibraryRepository(private val context: Context) {
      * there counts as old, so the library does not light up as "new" all at once.
      */
     fun markSeen(comics: List<Comic>, now: Long = System.currentTimeMillis()): List<Comic> = synchronized(SEEN_LOCK) {
-        val first = !seenFile.exists()
+        val first = !SafeFile.exists(seenFile)
         // Another process (the background check) may have written meanwhile.
-        if (!first) runCatching {
-            val o = JSONObject(seenFile.readText())
+        if (!first) SafeFile.read(seenFile) {
+            val o = JSONObject(it)
             o.keys().forEach { k -> if (k !in seen) seen[k] = o.getLong(k) }
         }
         val fresh = comics.filter { it.syncKey() !in seen }.distinctBy { it.syncKey() }
@@ -83,16 +83,15 @@ class LibraryRepository(private val context: Context) {
         fresh.forEach { seen[it.syncKey()] = if (first) 0L else now }
         val o = JSONObject()
         seen.forEach { (k, v) -> o.put(k, v) }
-        runCatching { seenFile.writeText(o.toString()) }
+        SafeFile.write(seenFile, o.toString())
         if (first) emptyList() else fresh
     }
 
     // ---------- Comics ----------
 
     fun cachedComics(): List<Comic> {
-        if (!comicsFile.exists()) return emptyList()
-        return runCatching {
-            val array = JSONArray(comicsFile.readText())
+        return SafeFile.read(comicsFile) {
+            val array = JSONArray(it)
             (0 until array.length()).mapNotNull { i ->
                 val o = array.getJSONObject(i)
                 val format = runCatching { ComicFormat.valueOf(o.getString("format")) }.getOrNull()
@@ -108,7 +107,7 @@ class LibraryRepository(private val context: Context) {
                     lastModified = o.optLong("lastModified"),
                 )
             }
-        }.getOrDefault(emptyList())
+        }.orEmpty()
     }
 
     /** Takes deleted or moved files out of the saved list right away (the next scan agrees). */
@@ -143,7 +142,7 @@ class LibraryRepository(private val context: Context) {
                     .put("lastModified", c.lastModified)
             )
         }
-        comicsFile.writeText(array.toString())
+        SafeFile.write(comicsFile, array.toString())
     }
 
     /** Walks every chosen folder (and its subfolders) looking for comic files. */
@@ -374,19 +373,19 @@ class LibraryRepository(private val context: Context) {
             runCatching {
                 val o = JSONObject()
                 online.forEach { (k, v) -> o.put(k, v.toJson()) }
-                onlineFile.writeText(o.toString())
+                SafeFile.write(onlineFile, o.toString())
             }
         }
     }
 
-    private fun loadOnline(): MutableMap<String, OnlineMeta> = runCatching {
-        val o = JSONObject(onlineFile.readText())
-        o.keys().asSequence().associateWith { OnlineMeta.fromJson(o.getJSONObject(it)) }.toMutableMap()
-    }.getOrDefault(mutableMapOf())
+    private fun loadOnline(): MutableMap<String, OnlineMeta> = SafeFile.read(onlineFile) {
+        val o = JSONObject(it)
+        o.keys().asSequence().associateWith { k -> OnlineMeta.fromJson(o.getJSONObject(k)) }.toMutableMap()
+    } ?: mutableMapOf()
 
-    private fun loadMetas(): MutableMap<String, ComicMeta?> = runCatching {
-        val root = JSONObject(metasFile.readText())
-        if (root.optInt("v") != META_VERSION) return@runCatching mutableMapOf<String, ComicMeta?>()
+    private fun loadMetas(): MutableMap<String, ComicMeta?> = SafeFile.read(metasFile) {
+        val root = JSONObject(it)
+        if (root.optInt("v") != META_VERSION) return@read mutableMapOf<String, ComicMeta?>()
         val items = root.getJSONObject("items")
         val out = mutableMapOf<String, ComicMeta?>()
         items.keys().forEach { k ->
@@ -394,12 +393,13 @@ class LibraryRepository(private val context: Context) {
             out[k] = if (o == null || o.length() == 0) null else ComicMeta.fromJson(o)
         }
         out
-    }.getOrDefault(mutableMapOf())
+    } ?: mutableMapOf()
 
-    private fun saveMetas() {
+    /** Called once per comic while a new library is read, so it is written in the background. */
+    private fun saveMetas() = SafeFile.writeLater(metasFile) {
         val items = JSONObject()
-        metas.forEach { (k, v) -> items.put(k, v?.toJson() ?: JSONObject()) }
-        metasFile.writeText(JSONObject().put("v", META_VERSION).put("items", items).toString())
+        synchronized(metas) { metas.forEach { (k, v) -> items.put(k, v?.toJson() ?: JSONObject()) } }
+        JSONObject().put("v", META_VERSION).put("items", items).toString()
     }
 
     private fun ambientColor(bitmap: Bitmap): Int {
@@ -410,15 +410,15 @@ class LibraryRepository(private val context: Context) {
             ?: DEFAULT_COLOR
     }
 
-    private fun loadColors(): MutableMap<String, Int> = runCatching {
-        val o = JSONObject(colorsFile.readText())
-        o.keys().asSequence().associateWith { o.getInt(it) }.toMutableMap()
-    }.getOrDefault(mutableMapOf())
+    private fun loadColors(): MutableMap<String, Int> = SafeFile.read(colorsFile) {
+        val o = JSONObject(it)
+        o.keys().asSequence().associateWith { k -> o.getInt(k) }.toMutableMap()
+    } ?: mutableMapOf()
 
-    private fun saveColors() {
+    private fun saveColors() = SafeFile.writeLater(colorsFile) {
         val o = JSONObject()
-        colors.forEach { (k, v) -> o.put(k, v) }
-        colorsFile.writeText(o.toString())
+        synchronized(colors) { colors.forEach { (k, v) -> o.put(k, v) } }
+        o.toString()
     }
 
     // ---------- Progress ----------
@@ -428,13 +428,16 @@ class LibraryRepository(private val context: Context) {
     fun setProgress(id: String, page: Int, pageCount: Int, touch: Boolean = true) {
         synchronized(progress) {
             val old = progress[id]
-            progress[id] = ReadingProgress(
-                page = page,
-                pageCount = pageCount,
-                lastRead = if (touch) System.currentTimeMillis() else (old?.lastRead ?: 0L),
-            )
+            val at = if (touch) System.currentTimeMillis() else (old?.lastRead ?: 0L)
+            progress[id] = old?.movedTo(page, pageCount, at) ?: ReadingProgress(page, pageCount, at)
             writeProgress()
         }
+    }
+
+    /** Back to the first page. A comic already read once stays read. */
+    fun restart(id: String) {
+        val known = progressFor(id) ?: return
+        putProgress(id, ReadingProgress(0, known.pageCount, System.currentTimeMillis(), known.finished))
     }
 
     /** Marks a comic as read (last page) or unread (back to the start). */
@@ -442,25 +445,26 @@ class LibraryRepository(private val context: Context) {
         val known = progressFor(id)
         val count = known?.pageCount ?: 0
         if (read) {
-            setProgress(id, (count - 1).coerceAtLeast(0), count.coerceAtLeast(1))
+            putProgress(id, ReadingProgress((count - 1).coerceAtLeast(0), count.coerceAtLeast(1), System.currentTimeMillis(), finished = true))
         } else {
             // Kept as "page 0, now" rather than removed, so the change also reaches synced devices.
-            setProgress(id, 0, count)
+            putProgress(id, ReadingProgress(0, count, System.currentTimeMillis(), finished = false))
         }
     }
 
-    private fun writeProgress() {
+    /** Every page turn ends up here: written in the background, never holding up the page. */
+    private fun writeProgress() = SafeFile.writeLater(progressFile) {
         val o = JSONObject()
-        progress.forEach { (k, v) ->
-            o.put(k, JSONObject().put("page", v.page).put("count", v.pageCount).put("last", v.lastRead))
+        allProgress().forEach { (k, v) ->
+            o.put(k, JSONObject().put("page", v.page).put("count", v.pageCount).put("last", v.lastRead).put("done", v.finished))
         }
-        progressFile.writeText(o.toString())
+        o.toString()
     }
 
     // ---------- Collections ----------
 
-    fun collections(): List<ComicCollection> = runCatching {
-        val arr = JSONArray(collectionsFile.readText())
+    fun collections(): List<ComicCollection> = SafeFile.read(collectionsFile) {
+        val arr = JSONArray(it)
         (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             val ids = o.getJSONArray("comics")
@@ -473,7 +477,7 @@ class LibraryRepository(private val context: Context) {
                 foreign = foreign?.let { f -> (0 until f.length()).map { f.getString(it) } }.orEmpty(),
             )
         }
-    }.getOrDefault(emptyList())
+    }.orEmpty()
 
     fun saveCollections(list: List<ComicCollection>) {
         val arr = JSONArray()
@@ -483,7 +487,7 @@ class LibraryRepository(private val context: Context) {
                     .put("t", c.updated).put("foreign", JSONArray(c.foreign))
             )
         }
-        collectionsFile.writeText(arr.toString())
+        SafeFile.write(collectionsFile, arr.toString())
     }
 
     // ---------- Want to read ----------
@@ -491,10 +495,10 @@ class LibraryRepository(private val context: Context) {
     private val wantFile = File(context.filesDir, "want.json")
 
     /** Comic id to (on the list, when it changed). Removals are kept so sync carries them too. */
-    private val want: MutableMap<String, Pair<Boolean, Long>> = runCatching {
-        val o = JSONObject(wantFile.readText())
+    private val want: MutableMap<String, Pair<Boolean, Long>> = SafeFile.read(wantFile) { text ->
+        val o = JSONObject(text)
         o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { it.optBoolean("on") to it.optLong("t") } }.toMutableMap()
-    }.getOrDefault(mutableMapOf())
+    } ?: mutableMapOf()
 
     fun wantedAt(id: String): Long? = synchronized(want) { want[id]?.takeIf { it.first }?.second }
 
@@ -505,24 +509,24 @@ class LibraryRepository(private val context: Context) {
             want[id] = on to time
             val o = JSONObject()
             want.forEach { (k, v) -> o.put(k, JSONObject().put("on", v.first).put("t", v.second)) }
-            runCatching { wantFile.writeText(o.toString()) }
+            SafeFile.write(wantFile, o.toString())
         }
     }
 
     private val deletedFile = File(context.filesDir, "collections_deleted.json")
 
     /** Collections deleted here, with when, so a sync does not bring them back. */
-    fun deletedCollections(): Map<String, Long> = runCatching {
-        val o = JSONObject(deletedFile.readText())
-        o.keys().asSequence().associateWith { o.getLong(it) }
-    }.getOrDefault(emptyMap())
+    fun deletedCollections(): Map<String, Long> = SafeFile.read(deletedFile) {
+        val o = JSONObject(it)
+        o.keys().asSequence().associateWith { k -> o.getLong(k) }.toMap()
+    }.orEmpty()
 
     fun markCollectionsDeleted(ids: Map<String, Long>) {
         if (ids.isEmpty()) return
         val all = deletedCollections() + ids
         val o = JSONObject()
         all.forEach { (k, v) -> o.put(k, v) }
-        runCatching { deletedFile.writeText(o.toString()) }
+        SafeFile.write(deletedFile, o.toString())
     }
 
     /** Every comic's progress (for sync and backups). */
@@ -536,13 +540,13 @@ class LibraryRepository(private val context: Context) {
         }
     }
 
-    private fun loadProgress(): MutableMap<String, ReadingProgress> = runCatching {
-        val o = JSONObject(progressFile.readText())
+    private fun loadProgress(): MutableMap<String, ReadingProgress> = SafeFile.read(progressFile) {
+        val o = JSONObject(it)
         o.keys().asSequence().associateWith { key ->
             val p = o.getJSONObject(key)
-            ReadingProgress(p.optInt("page"), p.optInt("count"), p.optLong("last"))
+            progressFrom(p, "last")
         }.toMutableMap()
-    }.getOrDefault(mutableMapOf())
+    } ?: mutableMapOf()
 
     companion object {
         private val SEEN_LOCK = Any()
@@ -553,5 +557,12 @@ class LibraryRepository(private val context: Context) {
         const val COVER_H = 720
         const val DEFAULT_COLOR = 0xFF2E6BB0.toInt()
         private const val META_VERSION = 1
+
+        /** Before 2.0 "finished" was not kept: it was being on the last page. */
+        internal fun progressFrom(o: JSONObject, time: String): ReadingProgress {
+            val page = o.optInt("page")
+            val count = o.optInt("count")
+            return ReadingProgress(page, count, o.optLong(time), o.optBoolean("done", ReadingProgress.atEnd(page, count)))
+        }
     }
 }

@@ -106,7 +106,7 @@ fun CoverTile(
     val selecting = selection?.active == true
     val selected = selection?.contains(item.comic.id) == true
     val ui = UiSettings.get(androidx.compose.ui.platform.LocalContext.current)
-    val finished = item.progress?.finished == true
+    val finished = item.progress?.finished == true && !item.progress.rereading
     Column(
         modifier.combinedClickable(
             role = Role.Button,
@@ -195,7 +195,7 @@ fun CoverTile(
         }
         if (ui.coverTitles) Text(item.title, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val p = item.progress
-        if (p != null && p.started && !p.finished && ui.progressStyle == ProgressStyle.Bar) {
+        if (p != null && p.inProgress && ui.progressStyle == ProgressStyle.Bar) {
             ProgressBar(p.fraction, item.glowColor(), Modifier.fillMaxWidth())
         }
     }
@@ -205,7 +205,7 @@ fun CoverTile(
 @Composable
 internal fun androidx.compose.foundation.layout.BoxScope.CoverProgress(item: LibraryItem, style: ProgressStyle) {
     val p = item.progress ?: return
-    if (!p.started || p.finished) return
+    if (!p.inProgress) return
     when (style) {
         ProgressStyle.Ring -> Box(
             Modifier
@@ -285,7 +285,7 @@ fun ComicRow(
             ).ifEmpty { listOf(item.comic.folder) }
             Text(bits.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             when {
-                p?.finished == true -> Text(str(R.string.smart_read), style = MaterialTheme.typography.labelSmall, color = FwipColors.Amber)
+                p?.finished == true && !p.rereading -> Text(str(R.string.smart_read), style = MaterialTheme.typography.labelSmall, color = FwipColors.Amber)
                 p != null && p.started -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProgressBar(p.fraction, item.glowColor(), Modifier.weight(1f))
                     Text("${(p.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = FwipColors.TextSoft)
@@ -641,7 +641,7 @@ private fun ItemDetailPage(
     val context = androidx.compose.ui.platform.LocalContext.current
     val p = item.progress
     val finished = p?.finished == true
-    val started = p?.started == true
+    val reading = p?.inProgress == true
     androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -676,7 +676,7 @@ private fun ItemDetailPage(
         fun ReadButton() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton(
-                    when { finished -> str(R.string.read_again); started -> str(R.string.continue_reading); else -> str(R.string.read) },
+                    when { reading -> str(R.string.continue_reading); finished -> str(R.string.read_again); else -> str(R.string.read) },
                     onOpen,
                     style = PillStyle.Amber,
                     height = 54.dp,
@@ -684,7 +684,7 @@ private fun ItemDetailPage(
                     leading = { Icon(Icons.Filled.PlayArrow, null) },
                 )
                 if (p != null && p.pageCount > 0) {
-                    if (started && !finished) ProgressBar(p.fraction, tint, Modifier.fillMaxWidth())
+                    if (reading) ProgressBar(p.fraction, tint, Modifier.fillMaxWidth())
                     Text(progressLine(item), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
                 }
             }
@@ -694,7 +694,7 @@ private fun ItemDetailPage(
         fun Actions() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetButton(if (finished) str(R.string.mark_unread) else str(R.string.mark_read), onToggleRead, leading = { Icon(Icons.Filled.Check, null) })
-                if (started && !finished) SheetButton(str(R.string.reset_progress), onResetProgress, leading = { Icon(Icons.Filled.Refresh, null) })
+                if (reading) SheetButton(str(R.string.reset_progress), onResetProgress, leading = { Icon(Icons.Filled.Refresh, null) })
                 onDownload?.let { SheetButton(str(R.string.download_here), it, leading = { DownloadGlyph(LocalContentColor.current) }) }
                 onDownloadSeries?.let { SheetButton(str(R.string.download_series, seriesToDownload), it, leading = { DownloadGlyph(LocalContentColor.current) }) }
                 SheetButton(str(R.string.add_to_collection), onCollections, leading = { Icon(Icons.Filled.Add, null) })

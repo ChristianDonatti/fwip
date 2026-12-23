@@ -30,8 +30,8 @@ data class RemoteBook(
 class ServerStore(context: Context) {
     private val file = File(context.filesDir, "servers.json")
 
-    fun load(): List<Server> = runCatching {
-        val arr = JSONArray(file.readText())
+    fun load(): List<Server> = io.github.christiandonatti.fwip.data.SafeFile.read(file) {
+        val arr = JSONArray(it)
         (0 until arr.length()).map { i ->
             val o = arr.getJSONObject(i)
             Server(
@@ -43,7 +43,7 @@ class ServerStore(context: Context) {
                 password = o.optString("password"),
             )
         }
-    }.getOrDefault(emptyList())
+    }.orEmpty()
 
     fun save(list: List<Server>) {
         val arr = JSONArray()
@@ -53,7 +53,7 @@ class ServerStore(context: Context) {
                     .put("url", s.url).put("user", s.user).put("password", s.password)
             )
         }
-        file.writeText(arr.toString())
+        io.github.christiandonatti.fwip.data.SafeFile.write(file, arr.toString())
     }
 }
 

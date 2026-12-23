@@ -112,6 +112,8 @@ class LibraryActions(
     val removeFolder: (Uri) -> Unit,
     val refresh: () -> Unit,
     val setRead: (List<String>, Boolean) -> Unit,
+    /** Back to the first page, still read if it was. */
+    val restart: (String) -> Unit,
     val createCollection: (String, List<String>) -> String,
     val renameCollection: (String, String) -> Unit,
     val deleteCollection: (String) -> Unit,
@@ -552,7 +554,7 @@ fun LibraryScreen(
                 onDelete = { menuFor = null; actions.deleteComics(listOf(id)) },
                 onEdit = { menuFor = null; editFor = id },
                 onResetProgress = {
-                    actions.setRead(listOf(id), false)
+                    actions.restart(id)
                     menuFor = null
                 },
                 onDownload = if (io.github.christiandonatti.fwip.remote.NetUris.isNet(item.comic.uri)) {
@@ -728,14 +730,14 @@ private fun Chip(text: String, on: Boolean, onClick: () -> Unit) {
 
 internal fun kicker(item: LibraryItem, upNext: Boolean = false): String = when {
     upNext && item.progress?.started != true -> str(R.string.up_next)
+    item.progress?.inProgress == true -> str(R.string.kicker_continue)
     item.progress?.finished == true -> str(R.string.kicker_again)
-    item.progress?.started == true -> str(R.string.kicker_continue)
     else -> str(R.string.kicker_start)
 }
 
 internal fun cta(item: LibraryItem): String = when {
+    item.progress?.inProgress == true -> str(R.string.continue_)
     item.progress?.finished == true -> str(R.string.reread)
-    item.progress?.started == true -> str(R.string.continue_)
     else -> str(R.string.start)
 }
 
@@ -745,7 +747,7 @@ internal fun progressLine(item: LibraryItem): String {
     if (p.pageCount <= 0) return item.comic.format.label
     val remaining = p.pageCount - 1 - p.page
     return when {
-        p.finished -> str(R.string.progress_read, p.pageCount)
+        p.finished && !p.rereading -> str(R.string.progress_read, p.pageCount)
         !p.started -> str(R.string.progress_unstarted, p.pageCount)
         else -> str(R.string.progress_reading, p.page + 1, p.pageCount, remaining)
     }
@@ -758,7 +760,7 @@ private fun bookProgressLine(item: LibraryItem): String {
     fun time(positions: Int) = io.github.christiandonatti.fwip.book.BookNotes.timeLabel(positions / pace, str(R.string.book_less_minute))
     return when {
         p == null || p.pageCount <= 0 -> item.comic.format.label
-        p.finished -> str(R.string.book_line_read)
+        p.finished && !p.rereading -> str(R.string.book_line_read)
         !p.started -> str(R.string.book_line_unstarted, item.comic.format.label, time(p.pageCount))
         else -> str(R.string.book_line_reading, (p.page + 1) * 100 / p.pageCount, time(p.pageCount - 1 - p.page))
     }
@@ -871,7 +873,7 @@ internal fun CoverRow(
                         track = true,
                     )
                     val p = it.progress
-                    if (p != null && p.started && !p.finished) ProgressBar(p.fraction, it.glowColor(), Modifier.fillMaxWidth())
+                    if (p != null && p.inProgress) ProgressBar(p.fraction, it.glowColor(), Modifier.fillMaxWidth())
                 }
             }
         }
@@ -1307,7 +1309,7 @@ private fun ShelfScreen(
     val title = collection?.name ?: shelf.title
     val list = state.itemsOf(shelf)
     val read = list.count { it.progress?.finished == true }
-    val next = list.firstOrNull { it.progress?.started == true && it.progress.finished.not() }
+    val next = list.firstOrNull { it.progress?.inProgress == true }
         ?: list.firstOrNull { it.progress?.finished != true }
     var renaming by remember { mutableStateOf(false) }
     var reordering by remember { mutableStateOf(false) }

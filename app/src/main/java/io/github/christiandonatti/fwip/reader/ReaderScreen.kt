@@ -98,6 +98,8 @@ class ReaderHost(
     val decodeH: Int,
     /** Pages that are a double-page image and stand alone across the whole screen. */
     val wide: Set<Int> = emptySet(),
+    /** Pages take the whole width and are read downwards. */
+    val fill: Boolean = false,
 ) {
     fun isWide(page: Int) = page in wide
 
@@ -134,6 +136,8 @@ fun ReaderScreen(
     onClose: () -> Unit,
     onProgress: (page: Int, pageCount: Int) -> Unit,
     seriesNote: String? = null,
+    /** The series it belongs to (key and name): it may have a page setup of its own. */
+    series: Pair<String, String>? = null,
 ) {
     val context = LocalContext.current
     val settings = remember { ReaderSettings.get(context) }
@@ -162,18 +166,16 @@ fun ReaderScreen(
     BackHandler(onBack = onClose)
     // E-ink pages sit on e-ink paper (read here, so a change redraws at once).
     // In 3D the pages lie on paper (set here, in one place: two writers would keep redrawing each other).
+    val setup = settings.setupFor(series?.first)
     val ground = when {
-        settings.comic3d && settings.turnStyle != TurnStyle.Scroll -> PAPER_3D
+        // On an e-ink screen the paper goes on to the edge: no dark frame, no shadow left behind.
+        io.github.christiandonatti.fwip.ui.EReader.active -> androidx.compose.ui.graphics.Color.White
+        setup.book3d && setup.turn != TurnStyle.Scroll -> PAPER_3D
         light.ink != InkLook.Off -> androidx.compose.ui.graphics.Color(0xFFE6E3DA)
         else -> androidx.compose.ui.graphics.Color(settings.ground.argb)
     }
     SideEffect {
         FwipColors.ReaderBg = ground
-        ReaderLook.spine = settings.spineShadow
-        ReaderLook.texture = settings.paperTexture
-        ReaderLook.speed = settings.turnSpeed.factor
-        ReaderLook.lift = 0.04f + settings.turnLift * 0.3f
-        ReaderLook.fold = settings.foldShade
     }
 
     Box(Modifier.fillMaxSize().background(FwipColors.ReaderBg)) {
@@ -192,7 +194,7 @@ fun ReaderScreen(
                     PillButton(str(R.string.back), onClose, style = if (l.canRetry) PillStyle.Ghost else PillStyle.Solid)
                 }
             }
-            is Loaded.Ready -> Reader(comic, title, meta, next, onOpenNext, l.source, startPage, settings, light, onClose, onProgress, seriesNote)
+            is Loaded.Ready -> Reader(comic, title, meta, next, onOpenNext, l.source, startPage, settings, light, onClose, onProgress, seriesNote, series)
         }
     }
 }
@@ -211,8 +213,10 @@ private fun Reader(
     onClose: () -> Unit,
     onProgress: (Int, Int) -> Unit,
     seriesNote: String? = null,
+    series: Pair<String, String>? = null,
 ) {
     val context = LocalContext.current
+    val setup = settings.setupFor(series?.first)
 
     // Webtoons: pages much taller than wide always scroll vertically.
     var strips by remember(source) { mutableStateOf(false) }
@@ -223,17 +227,17 @@ private fun Reader(
             sizes.isNotEmpty() && sizes.all { it.height > it.width * 2.2f }
         }
     }
-    val scroll = settings.turnStyle == TurnStyle.Scroll || strips
+    val scroll = setup.turn == TurnStyle.Scroll || strips
     // With "remove animations" on, pages change at once whatever turn was chosen.
     val a11yContext = androidx.compose.ui.platform.LocalContext.current
     val reduceMotion = remember { io.github.christiandonatti.fwip.ui.A11y.reduceMotion(a11yContext) }
     // The 3D book: the comic lies in a place, as a book with boards and pages that curl.
     val books3d = remember { io.github.christiandonatti.fwip.book.BookSettings.get(context) }
-    val in3d = settings.comic3d && !scroll && !io.github.christiandonatti.fwip.ui.EReader.active
+    val in3d = setup.book3d && !scroll && !io.github.christiandonatti.fwip.ui.EReader.active
     val turnStyle = when {
-        reduceMotion && settings.turnStyle != TurnStyle.Scroll -> TurnStyle.Instant
+        reduceMotion && setup.turn != TurnStyle.Scroll -> TurnStyle.Instant
         in3d -> TurnStyle.Curl
-        else -> settings.turnStyle
+        else -> setup.turn
     }
     val paper3d = PAPER_3D
     io.github.christiandonatti.fwip.book.scene.SceneSound(in3d && books3d.ambientSound, books3d.scene, books3d.ambientVolume)
@@ -242,13 +246,13 @@ private fun Reader(
 
     val config = LocalConfiguration.current
     val landscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val double = !scroll && when (settings.spreadMode) {
+    val double = !scroll && when (setup.spread) {
         SpreadMode.Single -> false
         SpreadMode.Double -> true
         SpreadMode.Auto -> landscape && config.smallestScreenWidthDp >= 600
     }
     // Manga flagged in ComicInfo.xml reads right to left whatever the global setting says.
-    val rtl = settings.mangaMode || meta?.rightToLeft == true
+    val rtl = setup.manga || meta?.rightToLeft == true
     // Wide (double-page) images: known from ComicInfo.xml and earlier visits, then found as pages are measured.
     val wideStore = remember { WidePages(context) }
     var wide by remember(source) { mutableStateOf(wideStore.load(comic.id).first + meta?.doublePages.orEmpty()) }
@@ -277,12 +281,18 @@ private fun Reader(
 
     val eReader = io.github.christiandonatti.fwip.ui.EReader
     val filters = PageFilters(
-        settings.fixColors, settings.denoise, settings.sharpness, light.ink,
+        color = settings.fixColors,
+        // Whiter paper brings out how soft a scan is; a light sharpening goes with it.
+        sharp = if (settings.fixColors) Sharpness.Light else Sharpness.Off,
+        ink = light.ink,
         eink = if (eReader.active) eReader.pages else io.github.christiandonatti.fwip.ui.EReader.Pages.Off,
         einkBoost = eReader.boost,
         einkDither = eReader.active && eReader.smoothGreys,
     )
-    val cache = remember(view, settings.cropMargins, filters) { PageCache(view, settings.cropMargins, PageCache.budgetFor(context), filters) }
+    // Strips have to line up with the next one: their margins stay.
+    val crop = setup.crop && !scroll
+    val fill = setup.fit == PageFit.Width && !in3d
+    val cache = remember(view, crop, filters) { PageCache(view, crop, PageCache.budgetFor(context), filters) }
     DisposableEffect(cache) { onDispose { cache.clear() } }
 
     val spreads = remember(view.pageCount, double, shownWide) { buildSpreads(view.pageCount, double, shownWide) }
@@ -301,7 +311,7 @@ private fun Reader(
     val commands = remember { MutableSharedFlow<NavCommand>(extraBufferCapacity = 8) }
     val store = remember { BalloonStore.get(context) }
     // Detections are relative to the page as shown, so cropped and uncropped pages are kept apart.
-    val storeKey = comic.id + (if (settings.cropMargins) "#crop" else "") + (if (pageMap.identity) "" else "#split")
+    val storeKey = comic.id + (if (crop) "#crop" else "") + (if (pageMap.identity) "" else "#split")
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -320,8 +330,10 @@ private fun Reader(
         } else Rect(0f, 0f, fullW, fullH)
         val wPx = pageRect.width.roundToInt().coerceAtLeast(1)
         val hPx = pageRect.height.roundToInt().coerceAtLeast(1)
-        val host = remember(spreads, double, rtl, cache, wPx, hPx, shownWide) {
-            ReaderHost(spreads, double, rtl, cache, if (double) wPx / 2 else wPx, hPx, shownWide)
+        val host = remember(spreads, double, rtl, cache, wPx, hPx, shownWide, fill) {
+            val pageW = if (double) wPx / 2 else wPx
+            // Pages as wide as the screen go on below it, and are decoded that tall.
+            ReaderHost(spreads, double, rtl, cache, pageW, if (fill) maxOf(hPx, pageW * 2) else hPx, shownWide, fill)
         }
         val startSpread = remember(host) { spreads.indexOfFirst { p -> p.any { pageMap.real(it) == lastPage } }.coerceAtLeast(0) }
         var spread by remember(host) { mutableIntStateOf(startSpread) }
@@ -345,7 +357,7 @@ private fun Reader(
             // Outside guided reading this only serves double taps, so let page turns finish first.
             if (guide == null) delay(700)
             val found = store.detectionsFor(storeKey, pages) { p -> cache.get(p, host.wFor(p), host.decodeH) }
-            val placed = SpreadLayout.place(pages, double, rtl, wPx.toFloat(), hPx.toFloat(), isWide = host::isWide, sizeOf = { p ->
+            val placed = SpreadLayout.place(pages, double, rtl, wPx.toFloat(), hPx.toFloat(), isWide = host::isWide, fill = fill, sizeOf = { p ->
                 cache.peek(p, host.wFor(p), host.decodeH)?.let { IntSize(it.width, it.height) }
             })
             value = placed.map { it to found[it.page].orEmpty() }
@@ -450,7 +462,7 @@ private fun Reader(
 
         // ---------- Navigation & input ----------
         val feedback = rememberTurnFeedback()
-        val turnFeedback = { feedback.turn(settings.turnHaptic, settings.turnSound, settings.soundKind) }
+        val turnFeedback = { feedback.turn(settings.turnHaptic, settings.turnSound, TurnSoundKind.Comic) }
         val onSpreadChanged: (Int) -> Unit = { s ->
             // The paper reader announces its turns as they start; the others once they land.
             if (!scroll && turnStyle != TurnStyle.Curl && s != spread) turnFeedback()
@@ -464,6 +476,12 @@ private fun Reader(
                 onProgress(pageMap.real(pages.last()), source.pageCount)
                 if (screenReader) a11yView.announceForAccessibility(str(R.string.a11y_page, pageMap.real(pages.first()) + 1, source.pageCount))
             }
+        }
+
+        /** Forward or back: down the page first when it goes on below the screen, then to the next one. */
+        fun move(d: Int) {
+            val z = zoom
+            if (!scroll && z != null && z.canStep(d)) scope.launch { z.step(d) } else commands.tryEmit(NavCommand.Go(d))
         }
 
         val onTap: (Offset, IntSize, ZoomState) -> Unit = { pos, size, z ->
@@ -487,7 +505,7 @@ private fun Reader(
                 }
                 when (val move = settings.tapZones.move(side, rtl)) {
                     0 -> chrome = !chrome
-                    else -> commands.tryEmit(NavCommand.Go(move))
+                    else -> move(move)
                 }
             }
         }
@@ -544,7 +562,7 @@ private fun Reader(
                 if (guide != null) {
                     if (d > 0) nextStop() else prevStop()
                 } else {
-                    commands.tryEmit(NavCommand.Go(d))
+                    move(d)
                 }
             }
         }
@@ -554,8 +572,9 @@ private fun Reader(
             onSwipe = { d -> if (guide == null) runGesture(if (d < 0) settings.gestureSwipeUp else settings.gestureSwipeDown) },
         )
         val flatZoom = remember { ZoomState() }
+        val spots = remember { ScrollSpots(context) }
         // The paper reader follows layout changes itself; the others start over with them.
-        val readerKey: Any = if (scroll || turnStyle != TurnStyle.Curl) host else listOf(double, rtl, cache, wPx, hPx)
+        val readerKey: Any = if (scroll || turnStyle != TurnStyle.Curl) host else listOf(double, rtl, cache, wPx, hPx, fill)
         // ---------- The place and the book around the pages (3D) ----------
         val cover by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, cache, in3d) {
             if (in3d) value = runCatching { cache.get(0, host.wFor(0), host.decodeH) }.getOrNull()
@@ -611,6 +630,10 @@ private fun Reader(
                     onSpreadChanged = onSpreadChanged,
                     onTap = { pos, size -> onTap(pos, size, flatZoom) },
                     onEnd = { showEnd = true },
+                    onDoubleTap = { settings.gestureDoubleTap != GestureAction.Zoom && (runGesture(settings.gestureDoubleTap) || true) },
+                    fill = fill,
+                    spot = remember(host) { spots.load(comic.id) },
+                    onSpot = { page, part -> spots.save(comic.id, page, part) },
                 )
             } else if (turnStyle == TurnStyle.Curl) {
                 CurlReader(
@@ -663,8 +686,8 @@ private fun Reader(
         // Front light over the pages: warmth, the veil below the minimum, the matte e-ink film
         // (the controls stay true to colour).
         ReadingLightLayer(light)
-        ReaderFlash(spread, chrome || showSettings || showPages || showEnd, light.inkFlash)
-        if (!chrome) ReadingStatus(light.showClock, light.showBattery)
+        ReaderFlash(spread, chrome || showSettings || showPages || showEnd)
+        if (!chrome) ReadingStatus(light.showClock)
 
         // Spotlight on the panel or balloon being read.
         val spotAlpha by animateFloatAsState(if (guide != null && stop >= 0) 1f else 0f, label = "spot")
@@ -698,7 +721,7 @@ private fun Reader(
             extra = { RotationLockButton(light, size = 48.dp) },
             guidedAvailable = !scroll,
             scrubPreview = { s -> ScrubPreview(spreads.getOrNull(s).orEmpty(), cache, rtl) },
-            scrubThumb = if (settings.filmStrip) ({ s, m -> StripThumb(spreads.getOrNull(s).orEmpty(), cache, rtl, m) }) else null,
+            scrubThumb = { s, m -> StripThumb(spreads.getOrNull(s).orEmpty(), cache, rtl, m) },
         )
 
         AnimatedVisibility(
@@ -770,7 +793,7 @@ private fun Reader(
     }
 
     if (showSettings) {
-        QuickSettings(settings, light, onDismiss = { showSettings = false })
+        QuickSettings(settings, light, series, onDismiss = { showSettings = false })
     }
 }
 

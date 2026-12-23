@@ -222,6 +222,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         addFolder = { pickFolder.launch(null) },
                         removeFolder = viewModel::removeFolder,
                         refresh = viewModel::refresh,
+                        restart = viewModel::restart,
                         setRead = { ids, read -> window.decorView.tick(); viewModel.setReadWithUndo(ids, read) },
                         createCollection = viewModel::createCollection,
                         renameCollection = viewModel::renameCollection,
@@ -306,7 +307,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     } else {
                         val progress = viewModel.repository.progressFor(comic.id)
                         val start = when {
-                            progress != null && !progress.finished -> progress.page
+                            progress != null -> progress.resumePage
                             progress == null && comic.remote != null -> comic.remote.startPage
                             else -> 0
                         }
@@ -343,6 +344,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             startPage = start,
                             onClose = viewModel::closeReader,
                             onProgress = { page, count -> viewModel.saveProgress(comic, page, count) },
+                            series = item?.series?.name?.takeIf { it.isNotBlank() }?.let { io.github.christiandonatti.fwip.data.seriesKey(it) to it },
                         )
                     }
                 }

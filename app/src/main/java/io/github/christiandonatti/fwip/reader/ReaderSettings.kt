@@ -4,13 +4,12 @@ import io.github.christiandonatti.fwip.R
 import io.github.christiandonatti.fwip.str
 import android.content.Context
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 enum class TurnStyle(@androidx.annotation.StringRes private val labelRes: Int) {
-    Curl(R.string.turn_curl), Flip(R.string.turn_flip), Slide(R.string.turn_slide),
+    Curl(R.string.turn_curl), Slide(R.string.turn_slide),
     /** No animation at all, like an e-ink reader. */
     Instant(R.string.turn_instant),
     /** Vertical scrolling for webtoons and long strips. */
@@ -23,6 +22,38 @@ enum class SpreadMode(@androidx.annotation.StringRes private val labelRes: Int) 
     Auto(R.string.spread_auto), Single(R.string.spread_single), Double(R.string.spread_double);
 
     val label: String get() = str(labelRes)
+}
+
+/** How a page sits on the screen: all of it, or as wide as the screen and read downwards. */
+enum class PageFit(@androidx.annotation.StringRes private val labelRes: Int) {
+    Whole(R.string.fit_whole), Width(R.string.fit_width);
+
+    val label: String get() = str(labelRes)
+}
+
+/** How the pages of a comic are laid out and turned. One for every comic, and maybe another for a series. */
+data class PageSetup(
+    val turn: TurnStyle = TurnStyle.Curl,
+    val spread: SpreadMode = SpreadMode.Auto,
+    val fit: PageFit = PageFit.Whole,
+    val manga: Boolean = false,
+    val crop: Boolean = true,
+    val book3d: Boolean = false,
+) {
+    fun toJson(): org.json.JSONObject = org.json.JSONObject().put("turn", turn.name).put("spread", spread.name)
+        .put("fit", fit.name).put("manga", manga).put("crop", crop).put("book3d", book3d)
+
+    companion object {
+        /** What is missing or unknown in [o] comes from [base]. */
+        fun fromJson(o: org.json.JSONObject, base: PageSetup = PageSetup()) = PageSetup(
+            turn = TurnStyle.entries.firstOrNull { it.name == o.optString("turn") } ?: base.turn,
+            spread = SpreadMode.entries.firstOrNull { it.name == o.optString("spread") } ?: base.spread,
+            fit = PageFit.entries.firstOrNull { it.name == o.optString("fit") } ?: base.fit,
+            manga = o.optBoolean("manga", base.manga),
+            crop = o.optBoolean("crop", base.crop),
+            book3d = o.optBoolean("book3d", base.book3d),
+        )
+    }
 }
 
 enum class ScreenRotation(@androidx.annotation.StringRes private val labelRes: Int) {
@@ -38,21 +69,8 @@ enum class ReaderGround(@androidx.annotation.StringRes private val labelRes: Int
     val label: String get() = str(labelRes)
 }
 
-enum class TurnSpeed(@androidx.annotation.StringRes private val labelRes: Int, val factor: Float) {
-    Slow(R.string.speed_slow, 1.5f), Normal(R.string.speed_normal, 1f), Fast(R.string.speed_fast, 0.6f);
-
-    val label: String get() = str(labelRes)
-}
-
-/** The sound of a page turning, each made for this app. */
-enum class TurnSoundKind(@androidx.annotation.StringRes private val labelRes: Int, @androidx.annotation.RawRes val raw: Int) {
-    Paper(R.string.sound_paper, R.raw.page_turn),
-    Comic(R.string.sound_comic, R.raw.page_comic),
-    Thin(R.string.sound_thin, R.raw.page_thin),
-    Thick(R.string.sound_thick, R.raw.page_thick);
-
-    val label: String get() = str(labelRes)
-}
+/** The rustle of a page turning, made for this app: a comic's thin glossy sheet, or a book's paper. */
+enum class TurnSoundKind(@androidx.annotation.RawRes val raw: Int) { Paper(R.raw.page_turn), Comic(R.raw.page_comic) }
 
 /** What a gesture on the page does. [Zoom] only makes sense for a double tap. */
 enum class GestureAction(@androidx.annotation.StringRes private val labelRes: Int) {
@@ -61,20 +79,6 @@ enum class GestureAction(@androidx.annotation.StringRes private val labelRes: In
     Settings(R.string.gesture_settings), Close(R.string.gesture_close);
 
     val label: String get() = str(labelRes)
-}
-
-/** Reader looks read while drawing (outside composition), set from [ReaderSettings]. */
-object ReaderLook {
-    /** Multiplies the length of turn animations. */
-    @Volatile var speed: Float = 1f
-    /** How high the corner rises on a tapped turn, as a share of the page height. */
-    @Volatile var lift: Float = 0.16f
-    /** Strength of the shading along the fold, 0..1 (0.5 = the usual). */
-    @Volatile var fold: Float = 0.5f
-    /** Strength of the shadow where two pages meet, 0..1 (0.5 = the usual). */
-    @Volatile var spine: Float = 0.5f
-    /** Paper fibres on the back of a turning sheet. */
-    @Volatile var texture: Boolean = false
 }
 
 /** What a tap on the left or right side of the page does (the middle always shows the controls). */
@@ -118,6 +122,50 @@ class ReaderSettings private constructor(context: Context) {
     var cropMargins by mutableStateOf(prefs.getBoolean("crop", true))
         private set
 
+    var pageFit by mutableStateOf(runCatching { PageFit.valueOf(prefs.getString("fit", null) ?: "") }.getOrDefault(PageFit.Whole))
+        private set
+
+    // ---------- A series read its own way ----------
+
+    private val seriesPrefs = app.getSharedPreferences("fwip_series", Context.MODE_PRIVATE)
+
+    /** Series that do not follow the general setup, by series key. */
+    var seriesSetups by mutableStateOf(
+        seriesPrefs.all.mapNotNull { (k, v) -> runCatching { k to PageSetup.fromJson(org.json.JSONObject(v as String)) }.getOrNull() }.toMap(),
+    )
+        private set
+
+    /** The general setup, for every comic without its own. */
+    val setup: PageSetup get() = PageSetup(turnStyle, spreadMode, pageFit, mangaMode, cropMargins, comic3d)
+
+    fun setupFor(series: String?): PageSetup = series?.let { seriesSetups[it] } ?: setup
+
+    fun hasOwnSetup(series: String?): Boolean = series != null && series in seriesSetups
+
+    /** Gives [series] a setup of its own (starting as the general one), or takes it away. */
+    fun setOwnSetup(series: String, on: Boolean) {
+        if (on) changeSetup(series, setupFor(series), own = true)
+        else {
+            seriesSetups = seriesSetups - series
+            seriesPrefs.edit().remove(series).apply()
+        }
+    }
+
+    /** Changes the setup of a series that has its own, or else the general one. */
+    fun changeSetup(series: String?, value: PageSetup, own: Boolean = hasOwnSetup(series)) {
+        if (own && series != null) {
+            seriesSetups = seriesSetups + (series to value)
+            seriesPrefs.edit().putString(series, value.toJson().toString()).apply()
+            return
+        }
+        if (value.turn != turnStyle) updateTurn(value.turn)
+        if (value.spread != spreadMode) updateSpread(value.spread)
+        if (value.fit != pageFit) updateFit(value.fit)
+        if (value.manga != mangaMode) updateManga(value.manga)
+        if (value.crop != cropMargins) updateCrop(value.crop)
+        if (value.book3d != comic3d) updateComic3d(value.book3d)
+    }
+
     var tapZones by mutableStateOf(runCatching { TapZones.valueOf(prefs.getString("taps", null) ?: "") }.getOrDefault(TapZones.Sides))
         private set
     /** A light tick under the finger at each page turn. */
@@ -125,36 +173,19 @@ class ReaderSettings private constructor(context: Context) {
         private set
     var ground by mutableStateOf(runCatching { ReaderGround.valueOf(prefs.getString("ground", null) ?: "") }.getOrDefault(ReaderGround.Black))
         private set
-    var spineShadow by mutableFloatStateOf(prefs.getFloat("spine", 0.5f))
-        private set
-    var paperTexture by mutableStateOf(prefs.getBoolean("texture", false))
-        private set
     /** Comics as a 3D book in a place (the places and their sound are shared with books). */
     var comic3d by mutableStateOf(prefs.getBoolean("comic3d", false))
         private set
     /** The rustle of paper at each page turn. */
     var turnSound by mutableStateOf(prefs.getBoolean("sound", false))
         private set
-    /** Scan touch-ups: whiter paper and darker ink, less grain, crisper lines. */
+    /** Scans touched up: whiter paper, darker ink and crisper lines. */
     var fixColors by mutableStateOf(prefs.getBoolean("fixColors", false))
-        private set
-    var denoise by mutableStateOf(prefs.getBoolean("denoise", false))
-        private set
-    var sharpness by mutableStateOf(runCatching { Sharpness.valueOf(prefs.getString("sharp", null) ?: "") }.getOrDefault(Sharpness.Off))
         private set
     /** Wide (double) pages split in two when only one page fits on screen. */
     var splitWide by mutableStateOf(prefs.getBoolean("splitWide", false))
         private set
 
-    var turnSpeed by mutableStateOf(runCatching { TurnSpeed.valueOf(prefs.getString("speed", null) ?: "") }.getOrDefault(TurnSpeed.Normal))
-        private set
-    /** 0 flat .. 1 high arc; 0.4 is the usual. */
-    var turnLift by mutableFloatStateOf(prefs.getFloat("lift", 0.4f))
-        private set
-    var foldShade by mutableFloatStateOf(prefs.getFloat("fold", 0.5f))
-        private set
-    var soundKind by mutableStateOf(runCatching { TurnSoundKind.valueOf(prefs.getString("soundKind", null) ?: "") }.getOrDefault(TurnSoundKind.Paper))
-        private set
 
     private fun gesture(key: String, default: GestureAction) =
         runCatching { GestureAction.valueOf(prefs.getString(key, null) ?: "") }.getOrDefault(default)
@@ -167,83 +198,62 @@ class ReaderSettings private constructor(context: Context) {
     var gestureSwipeDown by mutableStateOf(gesture("gDown", GestureAction.Close))
         private set
 
-    /** The page bar as a strip of little pages (Panels style), or a slim line. */
-    var filmStrip by mutableStateOf(prefs.getBoolean("filmStrip", true))
-        private set
 
 
     fun updateManga(value: Boolean) { mangaMode = value; prefs.edit().putBoolean("manga", value).apply() }
     fun updateTurn(value: TurnStyle) { turnStyle = value; prefs.edit().putString("turn2", value.name).apply() }
     fun updateSpread(value: SpreadMode) { spreadMode = value; prefs.edit().putString("spread", value.name).apply() }
+    fun updateFit(value: PageFit) { pageFit = value; prefs.edit().putString("fit", value.name).apply() }
     fun updateVolume(value: Boolean) { volumeKeys = value; prefs.edit().putBoolean("volume", value).apply() }
     fun updateCrop(value: Boolean) { cropMargins = value; prefs.edit().putBoolean("crop", value).apply() }
     fun updateTapZones(value: TapZones) { tapZones = value; prefs.edit().putString("taps", value.name).apply() }
     fun updateGround(value: ReaderGround) { ground = value; prefs.edit().putString("ground", value.name).apply() }
-    fun updateSpineShadow(value: Float) { spineShadow = value; prefs.edit().putFloat("spine", value).apply() }
     fun updateComic3d(value: Boolean) { comic3d = value; prefs.edit().putBoolean("comic3d", value).apply() }
-    fun updatePaperTexture(value: Boolean) { paperTexture = value; prefs.edit().putBoolean("texture", value).apply() }
     fun updateTurnHaptic(value: Boolean) { turnHaptic = value; prefs.edit().putBoolean("haptic", value).apply() }
     fun updateTurnSound(value: Boolean) { turnSound = value; prefs.edit().putBoolean("sound", value).apply() }
     fun updateFixColors(value: Boolean) { fixColors = value; prefs.edit().putBoolean("fixColors", value).apply() }
-    fun updateDenoise(value: Boolean) { denoise = value; prefs.edit().putBoolean("denoise", value).apply() }
-    fun updateSharpness(value: Sharpness) { sharpness = value; prefs.edit().putString("sharp", value.name).apply() }
-    fun updateTurnSpeed(value: TurnSpeed) { turnSpeed = value; prefs.edit().putString("speed", value.name).apply() }
-    fun updateTurnLift(value: Float) { turnLift = value; prefs.edit().putFloat("lift", value).apply() }
-    fun updateFoldShade(value: Float) { foldShade = value; prefs.edit().putFloat("fold", value).apply() }
-    fun updateSoundKind(value: TurnSoundKind) { soundKind = value; prefs.edit().putString("soundKind", value.name).apply() }
     fun updateGestureDoubleTap(value: GestureAction) { gestureDoubleTap = value; prefs.edit().putString("gDouble", value.name).apply() }
     fun updateGestureLongPress(value: GestureAction) { gestureLongPress = value; prefs.edit().putString("gLong", value.name).apply() }
     fun updateGestureSwipeUp(value: GestureAction) { gestureSwipeUp = value; prefs.edit().putString("gUp", value.name).apply() }
     fun updateGestureSwipeDown(value: GestureAction) { gestureSwipeDown = value; prefs.edit().putString("gDown", value.name).apply() }
-    fun updateFilmStrip(value: Boolean) { filmStrip = value; prefs.edit().putBoolean("filmStrip", value).apply() }
     fun updateSplitWide(value: Boolean) { splitWide = value; prefs.edit().putBoolean("splitWide", value).apply() }
 
     /** Back to how a new install reads. */
     fun reset() {
-        updateManga(false); updateTurn(TurnStyle.Curl); updateSpread(SpreadMode.Auto); updateVolume(true); updateCrop(true)
-        updateTapZones(TapZones.Sides); updateGround(ReaderGround.Black); updateSpineShadow(0.5f); updatePaperTexture(false)
-        updateTurnHaptic(true); updateTurnSound(false); updateFixColors(false); updateDenoise(false); updateSharpness(Sharpness.Off)
-        updateSplitWide(false); updateFilmStrip(true); updateTurnSpeed(TurnSpeed.Normal); updateTurnLift(0.4f); updateFoldShade(0.5f)
-        updateSoundKind(TurnSoundKind.Paper); updateGestureDoubleTap(GestureAction.Zoom); updateGestureLongPress(GestureAction.None)
-        updateGestureSwipeUp(GestureAction.Pages); updateGestureSwipeDown(GestureAction.Close); updateComic3d(false)
+        changeSetup(null, PageSetup())
+        updateVolume(true); updateTapZones(TapZones.Sides); updateGround(ReaderGround.Black)
+        updateTurnHaptic(true); updateTurnSound(false); updateFixColors(false); updateSplitWide(false)
+        updateGestureDoubleTap(GestureAction.Zoom); updateGestureLongPress(GestureAction.None)
+        updateGestureSwipeUp(GestureAction.Pages); updateGestureSwipeDown(GestureAction.Close)
     }
 
     /** Everything worth carrying to another device in a backup. */
-    fun toJson(): org.json.JSONObject = org.json.JSONObject()
-        .put("manga", mangaMode).put("turn", turnStyle.name).put("spread", spreadMode.name)
-        .put("volume", volumeKeys).put("crop", cropMargins).put("taps", tapZones.name)
+    fun toJson(): org.json.JSONObject = setup.toJson()
+        // The name earlier versions know it by.
+        .put("comic3d", comic3d)
+        .put("volume", volumeKeys).put("taps", tapZones.name)
         .put("haptic", turnHaptic).put("sound", turnSound)
-        .put("ground", ground.name).put("spine", spineShadow.toDouble()).put("texture", paperTexture).put("comic3d", comic3d)
-        .put("fixColors", fixColors).put("denoise", denoise).put("sharp", sharpness.name).put("splitWide", splitWide).put("filmStrip", filmStrip)
-        .put("speed", turnSpeed.name).put("lift", turnLift.toDouble()).put("fold", foldShade.toDouble()).put("soundKind", soundKind.name)
+        .put("ground", ground.name).put("fixColors", fixColors).put("splitWide", splitWide)
         .put("gDouble", gestureDoubleTap.name).put("gLong", gestureLongPress.name).put("gUp", gestureSwipeUp.name).put("gDown", gestureSwipeDown.name)
+        .put("series", org.json.JSONObject().apply { seriesSetups.forEach { (k, v) -> put(k, v.toJson()) } })
 
     fun fromJson(o: org.json.JSONObject) {
-        if (o.has("manga")) updateManga(o.getBoolean("manga"))
-        runCatching { updateTurn(TurnStyle.valueOf(o.getString("turn"))) }
-        runCatching { updateSpread(SpreadMode.valueOf(o.getString("spread"))) }
+        if (o.has("comic3d") && !o.has("book3d")) o.put("book3d", o.getBoolean("comic3d"))
+        changeSetup(null, PageSetup.fromJson(o, setup))
         if (o.has("volume")) updateVolume(o.getBoolean("volume"))
-        if (o.has("crop")) updateCrop(o.getBoolean("crop"))
         runCatching { updateTapZones(TapZones.valueOf(o.getString("taps"))) }
         if (o.has("haptic")) updateTurnHaptic(o.getBoolean("haptic"))
         if (o.has("sound")) updateTurnSound(o.getBoolean("sound"))
         runCatching { updateGround(ReaderGround.valueOf(o.getString("ground"))) }
-        if (o.has("spine")) updateSpineShadow(o.getDouble("spine").toFloat())
-        if (o.has("texture")) updatePaperTexture(o.getBoolean("texture"))
-        if (o.has("comic3d")) updateComic3d(o.getBoolean("comic3d"))
         if (o.has("fixColors")) updateFixColors(o.getBoolean("fixColors"))
-        if (o.has("denoise")) updateDenoise(o.getBoolean("denoise"))
-        runCatching { updateSharpness(Sharpness.valueOf(o.getString("sharp"))) }
         if (o.has("splitWide")) updateSplitWide(o.getBoolean("splitWide"))
-        if (o.has("filmStrip")) updateFilmStrip(o.getBoolean("filmStrip"))
-        runCatching { updateTurnSpeed(TurnSpeed.valueOf(o.getString("speed"))) }
-        if (o.has("lift")) updateTurnLift(o.getDouble("lift").toFloat())
-        if (o.has("fold")) updateFoldShade(o.getDouble("fold").toFloat())
-        runCatching { updateSoundKind(TurnSoundKind.valueOf(o.getString("soundKind"))) }
         runCatching { updateGestureDoubleTap(GestureAction.valueOf(o.getString("gDouble"))) }
         runCatching { updateGestureLongPress(GestureAction.valueOf(o.getString("gLong"))) }
         runCatching { updateGestureSwipeUp(GestureAction.valueOf(o.getString("gUp"))) }
         runCatching { updateGestureSwipeDown(GestureAction.valueOf(o.getString("gDown"))) }
+        o.optJSONObject("series")?.let { all ->
+            all.keys().forEach { k -> all.optJSONObject(k)?.let { changeSetup(k, PageSetup.fromJson(it), own = true) } }
+        }
     }
 
     companion object {

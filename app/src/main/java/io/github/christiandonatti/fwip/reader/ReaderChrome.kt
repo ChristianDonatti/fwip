@@ -253,7 +253,7 @@ internal fun ReaderChrome(
                     .fillMaxWidth()
                     .height(60.dp)
                     .clip(CircleShape)
-                    .background(Color(0xD9121318))
+                    .background(Color(0xE6121318))
                     .border(1.dp, FwipColors.Stroke, CircleShape)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -753,7 +753,7 @@ internal fun EndCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 io.github.christiandonatti.fwip.ui.PillButton(
-                    if (next.progress?.started == true && next.progress.finished.not()) str(R.string.continue_next) else str(R.string.read_next),
+                    if (next.progress?.inProgress == true) str(R.string.continue_next) else str(R.string.read_next),
                     onNext,
                     style = io.github.christiandonatti.fwip.ui.PillStyle.Amber,
                     modifier = Modifier.fillMaxWidth(),
@@ -771,19 +771,6 @@ internal fun EndCard(
                 color = FwipColors.TextMuted,
             )
         }
-    }
-}
-
-/** Background behind the pages, spine shadow and paper texture; also shown in Appearance. */
-@Composable
-internal fun ReaderLookSettings(settings: ReaderSettings) {
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Choice(str(R.string.reader_ground), ReaderGround.entries, settings.ground, { it.label }, settings::updateGround, key = "ground")
-        LevelSlider(str(R.string.spine_shadow), settings.spineShadow, 0f..1f, settings::updateSpineShadow, hint = str(R.string.spine_shadow_hint), key = "spine")
-        Toggle(str(R.string.paper_texture), str(R.string.paper_texture_hint), settings.paperTexture, settings::updatePaperTexture, key = "texture")
-        Choice(str(R.string.turn_speed), TurnSpeed.entries, settings.turnSpeed, { it.label }, settings::updateTurnSpeed, key = "speed")
-        LevelSlider(str(R.string.turn_lift), settings.turnLift, 0f..1f, settings::updateTurnLift, hint = str(R.string.turn_lift_hint), key = "lift")
-        LevelSlider(str(R.string.fold_shade), settings.foldShade, 0f..1f, settings::updateFoldShade, hint = str(R.string.fold_shade_hint), key = "fold")
     }
 }
 

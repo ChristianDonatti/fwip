@@ -28,6 +28,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import kotlinx.coroutines.launch
 
 @Stable
@@ -38,12 +41,19 @@ class ZoomState {
         internal set
     internal var size = IntSize.Zero
 
+    /**
+     * How much of the page hangs below the screen when it is as wide as the screen ("fill"), in
+     * px without zoom. The page can then be pulled up and down without counting as zoomed.
+     */
+    var overflow by mutableFloatStateOf(0f)
+        internal set
+
     val isZoomed: Boolean get() = scale > 1.02f
 
     internal fun clamp(o: Offset, s: Float): Offset {
         val maxX = (size.width * (s - 1f)) / 2f
         val maxY = (size.height * (s - 1f)) / 2f
-        return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
+        return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY - overflow * s, maxY))
     }
 
     /** Zooms by [factor] keeping the screen point [focus] (relative to the top-left) under the finger. */
@@ -64,7 +74,7 @@ class ZoomState {
         val startScale = scale
         val startOffset = offset
         val endOffset = if (focus == null || target <= 1f) {
-            Offset.Zero
+            clamp(startOffset, 1f)
         } else {
             val c = focus - Offset(size.width / 2f, size.height / 2f)
             clamp(c - (c - startOffset) * (target / startScale), target)
@@ -107,6 +117,25 @@ class ZoomState {
         return c + (p - c - offset) / scale
     }
 
+    /**
+     * With part of the page below the screen, moves on by most of a screen ([direction] 1 down,
+     * -1 up). False when the page is already at that end: time to turn it.
+     */
+    fun canStep(direction: Int): Boolean = !isZoomed && overflow > 1f && if (direction > 0) offset.y > -overflow + 2f else offset.y < -2f
+
+    suspend fun step(direction: Int) {
+        val from = offset
+        val to = clamp(Offset(0f, from.y - direction * size.height * 0.85f), 1f)
+        Animatable(0f).animateTo(1f, spring(dampingRatio = 1f, stiffness = 320f)) { offset = from + (to - from) * value }
+    }
+
+    /** Lets the page run on after the finger leaves it. */
+    internal suspend fun fling(velocity: Float) {
+        val v = Animatable(offset.y)
+        v.updateBounds(-overflow, 0f)
+        v.animateDecay(velocity, exponentialDecay(frictionMultiplier = 1.6f)) { if (!isZoomed) offset = Offset(0f, value) }
+    }
+
     fun snapReset() {
         scale = 1f
         offset = Offset.Zero
@@ -133,6 +162,7 @@ fun Zoomable(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    var fling by remember { mutableStateOf<Job?>(null) }
     // Gesture handlers live as long as the pointer block; always call the latest callbacks.
     val tapHandler by androidx.compose.runtime.rememberUpdatedState(onTap)
     val doubleTapHandler by androidx.compose.runtime.rememberUpdatedState(onDoubleTap)
@@ -143,8 +173,12 @@ fun Zoomable(
             .pointerInput(state) {
                 awaitEachGesture {
                     val first = awaitFirstDown(requireUnconsumed = false)
-                    // A quick vertical swipe with one finger on an unzoomed page is a gesture of its own.
-                    var multi = state.isZoomed
+                    // A quick vertical swipe with one finger on an unzoomed page is a gesture of its own,
+                    // unless the page goes on below the screen: then it is how one reads on.
+                    var multi = state.isZoomed || state.overflow > 1f
+                    var pulling = false
+                    val tracker = VelocityTracker()
+                    fling?.cancel()
                     var last = first.position
                     val startTime = first.uptimeMillis
                     var endTime = startTime
@@ -160,8 +194,21 @@ fun Zoomable(
                             if (zoom != 1f && centroid != Offset.Unspecified) state.zoomBy(zoom, centroid)
                             state.panBy(pan)
                             event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            pulling = false
+                        } else if (state.overflow > 1f) {
+                            val c = event.changes.firstOrNull { it.id == first.id }
+                            if (c != null && !c.isConsumed) {
+                                val d = c.position - first.position
+                                if (!pulling && kotlin.math.abs(d.y) > viewConfiguration.touchSlop && kotlin.math.abs(d.y) > kotlin.math.abs(d.x)) pulling = true
+                                if (pulling) {
+                                    tracker.addPosition(c.uptimeMillis, c.position)
+                                    state.panBy(Offset(0f, c.position.y - c.previousPosition.y))
+                                    c.consume()
+                                }
+                            }
                         }
                     } while (event.changes.any { it.pressed })
+                    if (pulling) fling = scope.launch { state.fling(tracker.calculateVelocity().y) }
                     val g = gestures
                     if (!multi && g != null) {
                         val dy = last.y - first.position.y

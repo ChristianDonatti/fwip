@@ -104,68 +104,92 @@ private fun timeLabel(context: android.content.Context, minute: Int): String {
     return android.text.format.DateFormat.getTimeFormat(context).format(c.time)
 }
 
-/** Everything about how comics read: pages, image, touch and sound, gestures, the turn. */
+/** The settings a series can have of its own: turn, pages, fit, direction, margins. */
+@Composable
+internal fun PageSetupControls(setup: PageSetup, onChange: (PageSetup) -> Unit) {
+    Choice(str(R.string.page_turn), TurnStyle.entries, setup.turn, { it.label }, { onChange(setup.copy(turn = it)) }, key = "turn")
+    if (setup.turn != TurnStyle.Scroll) {
+        Choice(str(R.string.pages_on_screen), SpreadMode.entries, setup.spread, { it.label }, { onChange(setup.copy(spread = it)) }, key = "spread")
+    }
+    Choice(str(R.string.page_fit), PageFit.entries, setup.fit, { it.label }, { onChange(setup.copy(fit = it)) }, key = "fit", hint = str(R.string.page_fit_hint))
+    Toggle(str(R.string.manga_mode), str(R.string.manga_mode_hint), setup.manga, { onChange(setup.copy(manga = it)) }, key = "manga")
+    if (setup.turn != TurnStyle.Scroll) {
+        Toggle(str(R.string.crop_margins), str(R.string.crop_margins_hint), setup.crop, { onChange(setup.copy(crop = it)) }, key = "crop")
+    }
+}
+
+/** Everything about how comics read: pages, image, touch and sound, the 3D book; the rare ones under Advanced. */
 @Composable
 fun ComicReadingSettings(settings: ReaderSettings) {
     Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Section(str(R.string.section_pages))
-        Choice(str(R.string.page_turn), TurnStyle.entries, settings.turnStyle, { it.label }, settings::updateTurn, key = "turn")
-        Choice(str(R.string.pages_on_screen), SpreadMode.entries, settings.spreadMode, { it.label }, settings::updateSpread, key = "spread")
-        Toggle(str(R.string.manga_mode), str(R.string.manga_mode_hint), settings.mangaMode, settings::updateManga, key = "manga")
-        Toggle(str(R.string.crop_margins), str(R.string.crop_margins_hint), settings.cropMargins, settings::updateCrop, key = "crop")
-        Toggle(str(R.string.split_wide), str(R.string.split_wide_hint), settings.splitWide, settings::updateSplitWide, key = "split")
-        Toggle(str(R.string.film_strip), str(R.string.film_strip_hint), settings.filmStrip, settings::updateFilmStrip, key = "strip")
+        PageSetupControls(settings.setup) { settings.changeSetup(null, it) }
+        if (settings.seriesSetups.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(str(R.string.series_own_list), style = MaterialTheme.typography.labelLarge)
+                Text(str(R.string.series_own_list_hint), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
+                settings.seriesSetups.keys.sorted().forEach { key ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(FwipColors.Surface)
+                            .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(key.split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                        CircleIconButton(Icons.Filled.Close, str(R.string.series_own_remove), { settings.setOwnSetup(key, false) }, size = 38.dp)
+                    }
+                }
+            }
+        }
 
         Section(str(R.string.section_image))
         Toggle(str(R.string.fix_colors), str(R.string.fix_colors_hint), settings.fixColors, settings::updateFixColors, key = "fixColors")
-        Toggle(str(R.string.denoise), str(R.string.denoise_hint), settings.denoise, settings::updateDenoise, key = "denoise")
-        Choice(str(R.string.sharpness), Sharpness.entries, settings.sharpness, { it.label }, settings::updateSharpness, key = "sharp")
 
         Section(str(R.string.section_touch))
         Choice(str(R.string.tap_zones), TapZones.entries, settings.tapZones, { it.label }, settings::updateTapZones, key = "taps")
         TapZonePreview(settings.tapZones, settings.mangaMode)
         Toggle(str(R.string.volume_keys), str(R.string.volume_keys_hint), settings.volumeKeys, settings::updateVolume, key = "volume")
-        Toggle(str(R.string.turn_haptic), str(R.string.turn_haptic_hint), settings.turnHaptic, settings::updateTurnHaptic, key = "haptic")
-        val soundCheck = rememberTurnFeedback()
-        Toggle(str(R.string.turn_sound), str(R.string.turn_sound_hint), settings.turnSound, { on ->
-            settings.updateTurnSound(on)
-            if (on) soundCheck.preview(settings.soundKind)
-        }, key = "sound")
-        if (settings.turnSound) {
-            Choice(str(R.string.sound_kind), TurnSoundKind.entries, settings.soundKind, { it.label }, { k ->
-                settings.updateSoundKind(k)
-                soundCheck.preview(k)
-            })
+        if (!io.github.christiandonatti.fwip.ui.EReader.active) {
+            Toggle(str(R.string.turn_haptic), str(R.string.turn_haptic_hint), settings.turnHaptic, settings::updateTurnHaptic, key = "haptic")
+            val soundCheck = rememberTurnFeedback()
+            Toggle(str(R.string.turn_sound), str(R.string.turn_sound_hint), settings.turnSound, { on ->
+                settings.updateTurnSound(on)
+                if (on) soundCheck.preview(TurnSoundKind.Comic)
+            }, key = "sound")
+
+            Section(str(R.string.comic3d_section))
+            ComicSceneSettings(settings, null)
         }
-        Text(str(R.string.keys_hint), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted, modifier = Modifier.settingAnchor("keys"))
 
-        Section(str(R.string.section_gestures))
-        GestureRow(str(R.string.gesture_double_tap), settings.gestureDoubleTap, GestureAction.entries, settings::updateGestureDoubleTap, key = "gestures")
-        val noZoom = GestureAction.entries - GestureAction.Zoom
-        GestureRow(str(R.string.gesture_long_press), settings.gestureLongPress, noZoom, settings::updateGestureLongPress)
-        GestureRow(str(R.string.gesture_swipe_up), settings.gestureSwipeUp, noZoom, settings::updateGestureSwipeUp)
-        GestureRow(str(R.string.gesture_swipe_down), settings.gestureSwipeDown, noZoom, settings::updateGestureSwipeDown)
-
-        Section(str(R.string.section_look))
-        ReaderLookSettings(settings)
-
-        Section(str(R.string.comic3d_section))
-        ComicSceneSettings(settings)
+        io.github.christiandonatti.fwip.ui.Advanced("split", "ground", "gestures", "keys") {
+            Toggle(str(R.string.split_wide), str(R.string.split_wide_hint), settings.splitWide, settings::updateSplitWide, key = "split")
+            if (!io.github.christiandonatti.fwip.ui.EReader.active) {
+                Choice(str(R.string.reader_ground), ReaderGround.entries, settings.ground, { it.label }, settings::updateGround, key = "ground")
+            }
+            GestureRow(str(R.string.gesture_double_tap), settings.gestureDoubleTap, GestureAction.entries, settings::updateGestureDoubleTap, key = "gestures")
+            val noZoom = GestureAction.entries - GestureAction.Zoom
+            GestureRow(str(R.string.gesture_long_press), settings.gestureLongPress, noZoom, settings::updateGestureLongPress)
+            GestureRow(str(R.string.gesture_swipe_up), settings.gestureSwipeUp, noZoom, settings::updateGestureSwipeUp)
+            GestureRow(str(R.string.gesture_swipe_down), settings.gestureSwipeDown, noZoom, settings::updateGestureSwipeDown)
+            Text(str(R.string.keys_hint), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted, modifier = Modifier.settingAnchor("keys"))
+        }
     }
 }
 
 /** The 3D book for comics, in the same places (and with the same sound) as books. */
 @Composable
-fun ComicSceneSettings(settings: ReaderSettings) {
+fun ComicSceneSettings(settings: ReaderSettings, series: String?) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val setup = settings.setupFor(series)
     io.github.christiandonatti.fwip.book.BookSceneSettings(
         io.github.christiandonatti.fwip.book.BookSettings.get(context),
-        threeD = settings.comic3d,
-        onThreeD = settings::updateComic3d,
+        threeD = setup.book3d,
+        onThreeD = { settings.changeSetup(series, setup.copy(book3d = it)) },
         toggleTitle = str(R.string.comic3d),
         toggleHint = str(R.string.comic3d_hint),
         toggleKey = "comic3d",
-        comic = true,
     )
 }
 
@@ -233,19 +257,20 @@ fun LightComfortSettings(light: LightSettings) {
             }
         }
 
-        Section(str(R.string.section_ink))
-        Choice(str(R.string.ink_look), InkLook.entries, light.ink, { it.label }, light::updateInk, key = "ink", hint = str(R.string.ink_look_hint))
-        Toggle(str(R.string.ink_flash), str(R.string.ink_flash_hint), light.inkFlash, light::updateInkFlash, key = "flash")
-
         Section(str(R.string.section_while_reading))
+        Choice(str(R.string.rotation), ScreenRotation.entries, light.rotation, { it.label }, light::updateRotation, key = "rotation")
         Toggle(str(R.string.show_clock), str(R.string.show_clock_hint), light.showClock, light::updateShowClock, key = "clock")
-        Toggle(str(R.string.show_battery), str(R.string.show_battery_hint), light.showBattery, light::updateShowBattery, key = "battery")
         Toggle(str(R.string.focus_mode), if (light.focus && !focusOk) str(R.string.focus_mode_allow) else str(R.string.focus_mode_hint), light.focus, { on ->
             light.updateFocus(on)
             if (on && !focusAllowed(context)) askFocusAccess(context)
         }, key = "focus")
-        Toggle(str(R.string.keep_screen_on), str(R.string.keep_screen_on_hint), light.keepScreenOn, light::updateKeepScreenOn, key = "awake")
-        Choice(str(R.string.rotation), ScreenRotation.entries, light.rotation, { it.label }, light::updateRotation, key = "rotation")
+
+        io.github.christiandonatti.fwip.ui.Advanced("awake", "ink") {
+            Toggle(str(R.string.keep_screen_on), str(R.string.keep_screen_on_hint), light.keepScreenOn, light::updateKeepScreenOn, key = "awake")
+            if (!io.github.christiandonatti.fwip.ui.EReader.active) {
+                Choice(str(R.string.ink_look), InkLook.entries, light.ink, { it.label }, light::updateInk, key = "ink", hint = str(R.string.ink_look_hint))
+            }
+        }
     }
 
     picking?.let { from ->
@@ -304,65 +329,50 @@ private fun TimeChip(title: String, value: String, modifier: Modifier, onClick: 
 }
 
 /**
- * The reader's own short panel: what people change while reading (light, the e-ink look, how
- * pages turn and fit). Everything else is one tap away under "More settings".
+ * The reader's own short panel, over the lower half of the screen so every change shows on the
+ * page above: light, how pages turn and fit, and whether that is for this series only.
  */
 @Composable
-internal fun QuickSettings(settings: ReaderSettings, light: LightSettings, onDismiss: () -> Unit) {
+internal fun QuickSettings(
+    settings: ReaderSettings,
+    light: LightSettings,
+    /** The series being read: its key and its name; null when it stands alone. */
+    series: Pair<String, String>?,
+    onDismiss: () -> Unit,
+) {
     var more by rememberSaveable { mutableStateOf(false) }
     var places by rememberSaveable { mutableStateOf(false) }
-    if (more) {
-        ReaderMoreSettings(settings, light, onDismiss = { more = false })
-        return
-    }
-    if (places) {
-        Dialog(onDismissRequest = { places = false }) {
-            Column(
-                Modifier
-                    .widthIn(max = 620.dp)
-                    .heightIn(max = 760.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(FwipColors.Panel)
-                    .border(1.dp, FwipColors.Stroke, RoundedCornerShape(28.dp)),
-            ) {
-                Row(Modifier.padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(str(R.string.comic3d_section), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    CircleIconButton(Icons.Filled.Close, str(R.string.close), { places = false }, size = 40.dp)
-                }
-                Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
-                    ComicSceneSettings(settings)
-                }
+    val key = series?.first
+    val setup = settings.setupFor(key)
+    when {
+        more -> ReaderMoreSettings(settings, light, onDismiss = { more = false })
+        places -> io.github.christiandonatti.fwip.ui.ReaderSheet(str(R.string.comic3d_section), { places = false }, seeThrough = true) {
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) {
+                ComicSceneSettings(settings, key)
             }
         }
-        return
-    }
-    Dialog(onDismissRequest = onDismiss) {
-        Column(
-            Modifier
-                .widthIn(max = 520.dp)
-                .heightIn(max = 720.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(FwipColors.Panel)
-                .border(1.dp, FwipColors.Stroke, RoundedCornerShape(28.dp)),
-        ) {
-            Row(Modifier.padding(start = 24.dp, end = 16.dp, top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(str(R.string.reading_settings), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                CircleIconButton(Icons.Filled.Close, str(R.string.close), onDismiss, size = 40.dp)
-            }
+        else -> io.github.christiandonatti.fwip.ui.ReaderSheet(str(R.string.reading_settings), onDismiss, seeThrough = true) {
             Column(
                 Modifier
                     .verticalScroll(rememberScrollState())
-                    .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+                    .padding(start = 22.dp, end = 22.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
+                PageSetupControls(setup) { settings.changeSetup(key, it) }
+                if (series != null) {
+                    Toggle(
+                        str(R.string.series_own),
+                        str(if (settings.hasOwnSetup(key)) R.string.series_own_on else R.string.series_own_off, series.second),
+                        settings.hasOwnSetup(key),
+                        { settings.setOwnSetup(series.first, it) },
+                    )
+                }
+                if (!io.github.christiandonatti.fwip.ui.EReader.active && setup.turn != TurnStyle.Scroll) {
+                    Toggle(str(R.string.comic3d), str(R.string.comic3d_hint), setup.book3d, { settings.changeSetup(key, setup.copy(book3d = it)) })
+                    if (setup.book3d) PillButton(str(R.string.comic3d_places), { places = true }, Modifier.fillMaxWidth(), style = PillStyle.Ghost, height = 48.dp)
+                }
                 LightLevelRow(light)
                 LevelSlider(str(R.string.warm_light), light.warmth, 0f..1f, light::updateWarmth)
-                Choice(str(R.string.ink_look), InkLook.entries, light.ink, { it.label }, light::updateInk)
-                Choice(str(R.string.page_turn), TurnStyle.entries, settings.turnStyle, { it.label }, settings::updateTurn)
-                Choice(str(R.string.pages_on_screen), SpreadMode.entries, settings.spreadMode, { it.label }, settings::updateSpread)
-                Toggle(str(R.string.manga_mode), str(R.string.manga_mode_hint), settings.mangaMode, settings::updateManga)
-                Toggle(str(R.string.comic3d), str(R.string.comic3d_hint), settings.comic3d, settings::updateComic3d)
-                PillButton(str(R.string.comic3d_places), { places = true }, Modifier.fillMaxWidth(), style = PillStyle.Ghost, height = 48.dp)
                 PillButton(str(R.string.more_settings), { more = true }, Modifier.fillMaxWidth(), style = PillStyle.Ghost, height = 48.dp)
             }
         }
