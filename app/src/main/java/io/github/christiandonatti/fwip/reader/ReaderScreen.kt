@@ -586,7 +586,7 @@ private fun Reader(
         val shape = remember(bookPage, double, edition, spread, rtl) {
             io.github.christiandonatti.fwip.book.BookShape(bookPage, double, edition, if (rtl) 1f - fraction else fraction, source.pageCount)
         }
-        val sceneLight = io.github.christiandonatti.fwip.book.SceneLight.of(books3d.scene)
+        val sceneLight = io.github.christiandonatti.fwip.book.SceneLight.of(books3d.scene, upright = hPx > wPx)
         var comicTurning by remember { mutableStateOf(false) }
         if (in3d) {
             Box(

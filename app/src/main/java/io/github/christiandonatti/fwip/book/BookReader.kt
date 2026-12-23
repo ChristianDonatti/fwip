@@ -461,7 +461,7 @@ private fun BookReader(
         val bookPage = bookPageRect(wPx, hPx, topInset + with(density) { 22.dp.toPx() }, bottomInset + with(density) { 48.dp.toPx() }, settings.bookScale, spread)
         val edition = editionOf(comic = false, pages = book.total)
         val shape = remember(bookPage, spread, edition, (fraction * 200).toInt()) { BookShape(bookPage, spread, edition, fraction, book.total) }
-        val sceneLight = SceneLight.of(settings.scene)
+        val sceneLight = SceneLight.of(settings.scene, upright = hPx > wPx)
         val sceneMotion = !reduceMotion && ink == InkLook.Off
         // At its very beginning the book lies shut, showing its cover, until the first turn.
         var userOpened by remember { mutableStateOf(false) }

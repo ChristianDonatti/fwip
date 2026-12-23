@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -148,8 +149,11 @@ fun SceneBackground(scene: Scene, motion: Boolean, modifier: Modifier = Modifier
         },
     ) {
         val t = clock()
-        if (image != null) drawCover(image) else drawRect(Color(scene.cover))
-        topDownTouches(scene, t)
+        turned(scene) {
+            if (image != null) drawCover(image) else drawRect(Color(scene.cover))
+            topDownTouches(scene, t)
+        }
+        fallingTouches(scene, t)
     }
 }
 
@@ -157,7 +161,32 @@ fun SceneBackground(scene: Scene, motion: Boolean, modifier: Modifier = Modifier
 @Composable
 fun SceneThumb(scene: Scene, modifier: Modifier) {
     val image = rememberScenePhoto(scene, blur = 8)
-    Canvas(modifier) { if (image != null) drawCover(image) else drawRect(Color(scene.cover)) }
+    Canvas(modifier) { turned(scene) { if (image != null) drawCover(image) else drawRect(Color(scene.cover)) } }
+}
+
+/**
+ * The photos are wide. On an upright screen, cutting out the middle would leave only a bare
+ * tabletop, so the whole place is turned a quarter instead, bringing its light to the top.
+ */
+private inline fun DrawScope.turned(scene: Scene, block: DrawScope.() -> Unit) {
+    val whole = size
+    if (whole.width >= whole.height) return block()
+    val canvas = drawContext.canvas
+    canvas.save()
+    if (scene.lightOnRight) {
+        canvas.translate(0f, whole.height)
+        canvas.rotate(-90f)
+    } else {
+        canvas.translate(whole.width, 0f)
+        canvas.rotate(90f)
+    }
+    drawContext.size = Size(whole.height, whole.width)
+    try {
+        block()
+    } finally {
+        drawContext.size = whole
+        canvas.restore()
+    }
 }
 
 /** Draws [image] to fill the whole area, cropping what does not fit. */
