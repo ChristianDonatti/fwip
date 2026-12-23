@@ -117,7 +117,6 @@ object EReader {
         if (ui.preset != io.github.christiandonatti.fwip.ui.theme.ThemePreset.InkNight) ui.updatePreset(io.github.christiandonatti.fwip.ui.theme.ThemePreset.Ink)
         ui.updateBackdrop(Backdrop.Solid)
         ui.updateCoverAnimation(false)
-        ui.updateCoverShadow(false)
         io.github.christiandonatti.fwip.reader.ReaderSettings.get(context).updateVolume(true)
         // Pure white paper gives e-ink its best contrast; the cream page looks grey there.
         val book = io.github.christiandonatti.fwip.book.BookSettings.get(context)

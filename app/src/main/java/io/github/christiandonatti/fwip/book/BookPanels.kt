@@ -573,13 +573,6 @@ internal fun HighlightDialog(highlight: BookHighlight, onSave: (BookHighlight) -
 
 // ---------------------------------------------------------------- The 3D book and its place
 
-fun editionLabel(e: EditionChoice): String = when (e) {
-    EditionChoice.Auto -> str(R.string.edition_auto)
-    EditionChoice.Hardcover -> str(R.string.edition_hardcover)
-    EditionChoice.Paperback -> str(R.string.edition_paperback)
-    EditionChoice.Stapled -> str(R.string.edition_stapled)
-}
-
 /** The 3D book, where it lies, and the sound around it: in the reader and in Settings > Books. */
 @Composable
 fun BookSceneSettings(
@@ -590,7 +583,6 @@ fun BookSceneSettings(
     toggleHint: String = str(R.string.scene_book3d_hint),
     toggleKey: String = "book3d",
 ) {
-    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Toggle(toggleTitle, toggleHint, threeD, onThreeD, key = toggleKey)
         if (!threeD && io.github.christiandonatti.fwip.reader.LocalSettingHighlight.current == null) return@Column
@@ -611,7 +603,6 @@ fun BookSceneSettings(
                 ) {
                     io.github.christiandonatti.fwip.book.scene.SceneThumb(
                         sc,
-                        photo = settings.isPhoto(sc) && io.github.christiandonatti.fwip.book.scene.scenePhotoExists(context, sc),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(84.dp)

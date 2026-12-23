@@ -318,7 +318,7 @@ private fun Reader(
         val fullW = with(density) { maxWidth.toPx() }
         val fullH = with(density) { maxHeight.toPx() }
         // In 3D the pages are the book's, smaller than the screen; otherwise the whole screen.
-        val edition = books3d.comicEdition.resolve(comic = true, pages = source.pageCount)
+        val edition = io.github.christiandonatti.fwip.book.editionOf(comic = true, pages = source.pageCount)
         val bookPage = if (in3d) {
             val top = WindowInsets.statusBarsIgnoringVisibility.getTop(density) + with(density) { 22.dp.toPx() }
             val bottom = WindowInsets.navigationBarsIgnoringVisibility.getBottom(density) + with(density) { 48.dp.toPx() }
@@ -581,14 +581,12 @@ private fun Reader(
         }
         val board = remember(cover, books3d.scene) { io.github.christiandonatti.fwip.book.boardColor(cover, androidx.compose.ui.graphics.Color(books3d.scene.cover)) }
         var opened by rememberSaveable { mutableStateOf(false) }
-        val scenePhoto = books3d.isPhoto(books3d.scene) && io.github.christiandonatti.fwip.book.scene.scenePhotoExists(context, books3d.scene)
-        val sceneMotion = books3d.sceneMotion && !reduceMotion && light.ink == InkLook.Off
-        val sceneParallax = books3d.parallax && !reduceMotion
+        val sceneMotion = !reduceMotion && light.ink == InkLook.Off
         val fraction = if (spreads.size > 1) spread.toFloat() / (spreads.size - 1) else 0f
         val shape = remember(bookPage, double, edition, spread, rtl) {
             io.github.christiandonatti.fwip.book.BookShape(bookPage, double, edition, if (rtl) 1f - fraction else fraction, source.pageCount)
         }
-        val sceneLight = io.github.christiandonatti.fwip.book.SceneLight.of(books3d.scene).let { if (books3d.sceneLight) it else it.copy(strength = 0f) }
+        val sceneLight = io.github.christiandonatti.fwip.book.SceneLight.of(books3d.scene)
         var comicTurning by remember { mutableStateOf(false) }
         if (in3d) {
             Box(
@@ -606,7 +604,7 @@ private fun Reader(
                         }
                     },
             ) {
-                io.github.christiandonatti.fwip.book.scene.SceneBackground(books3d.scene, scenePhoto, sceneMotion, sceneParallax)
+                io.github.christiandonatti.fwip.book.scene.SceneBackground(books3d.scene, sceneMotion)
             }
             io.github.christiandonatti.fwip.book.BookBody(shape, board, paper3d, sceneLight)
         }
@@ -679,7 +677,7 @@ private fun Reader(
                 // lying open. The first turn opens it, turning back shuts it, and so does the end.
                 closed = showEnd || (spread == 0 && spreads.size > 1),
                 startOpen = opened && spread != 0,
-                place = { io.github.christiandonatti.fwip.book.scene.SceneBackground(books3d.scene, scenePhoto, sceneMotion, sceneParallax) },
+                place = { io.github.christiandonatti.fwip.book.scene.SceneBackground(books3d.scene, sceneMotion) },
             ) { opened = true }
         }
 

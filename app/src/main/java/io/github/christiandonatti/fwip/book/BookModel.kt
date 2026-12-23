@@ -63,22 +63,13 @@ import kotlin.math.sin
 /** How a book is bound: hard boards, a soft cover, or a few sheets folded and stapled (a comic). */
 enum class Edition { Hardcover, Paperback, Stapled }
 
-/** The binding the reader asked for; [Auto] goes by the kind of book and how long it is. */
-enum class EditionChoice {
-    Auto, Hardcover, Paperback, Stapled;
-
-    fun resolve(comic: Boolean, pages: Int): Edition = when (this) {
-        Hardcover -> Edition.Hardcover
-        Paperback -> Edition.Paperback
-        Stapled -> Edition.Stapled
-        Auto -> when {
-            comic && pages <= 64 -> Edition.Stapled       // a single issue
-            comic && pages <= 240 -> Edition.Paperback    // a collected edition
-            comic -> Edition.Hardcover                    // an omnibus
-            pages <= 360 -> Edition.Paperback
-            else -> Edition.Hardcover
-        }
-    }
+/** The binding a book of this many pages would have in print. */
+fun editionOf(comic: Boolean, pages: Int): Edition = when {
+    comic && pages <= 64 -> Edition.Stapled       // a single issue
+    comic && pages <= 240 -> Edition.Paperback    // a collected edition
+    comic -> Edition.Hardcover                    // an omnibus
+    pages <= 360 -> Edition.Paperback
+    else -> Edition.Hardcover
 }
 
 /**

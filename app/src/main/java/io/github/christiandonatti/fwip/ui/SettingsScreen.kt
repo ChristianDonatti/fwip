@@ -84,21 +84,28 @@ import io.github.christiandonatti.fwip.str
 import io.github.christiandonatti.fwip.ui.theme.FwipColors
 import kotlinx.coroutines.flow.Flow
 
-/** The groups of Settings, in the order they are listed, with the heading each sits under. */
-enum class SettingsGroup(val key: String, @StringRes private val titleRes: Int, val glyph: GroupGlyph, @StringRes val sectionRes: Int) {
-    Library("library", R.string.settings_library, GroupGlyph.Folder, R.string.settings_section_library),
-    Servers("servers", R.string.tab_servers, GroupGlyph.Server, R.string.settings_section_library),
-    Appearance("appearance", R.string.appearance, GroupGlyph.Palette, R.string.settings_section_look),
-    Light("light", R.string.settings_light, GroupGlyph.Sun, R.string.settings_section_look),
-    EReaderGroup("ereader", R.string.ereader_title, GroupGlyph.Reader, R.string.settings_section_look),
-    Comics("comics", R.string.settings_comics, GroupGlyph.Panels, R.string.settings_section_reading),
-    Books("books", R.string.settings_books, GroupGlyph.Book, R.string.settings_section_reading),
-    Sync("sync", R.string.sync_title, GroupGlyph.Sync, R.string.settings_section_data),
-    Wifi("wifi", R.string.wifi_title, GroupGlyph.Wifi, R.string.settings_section_data),
-    Storage("storage", R.string.storage_title, GroupGlyph.Disk, R.string.settings_section_data),
-    Alerts("alerts", R.string.settings_alerts, GroupGlyph.Bell, R.string.settings_section_app),
-    Stats("stats", R.string.stats_title, GroupGlyph.Chart, R.string.settings_section_app),
-    About("about", R.string.settings_about, GroupGlyph.Info, R.string.settings_section_app);
+/**
+ * The pages of Settings. The ones with a [parent] are opened from inside it, so the list itself
+ * stays short; search and direct links reach every page.
+ */
+enum class SettingsGroup(val key: String, @StringRes private val titleRes: Int, val glyph: GroupGlyph, private val parentKey: String? = null) {
+    Comics("comics", R.string.settings_comics, GroupGlyph.Panels),
+    Books("books", R.string.settings_books, GroupGlyph.Book),
+    Light("light", R.string.settings_light, GroupGlyph.Sun),
+    EReaderGroup("ereader", R.string.ereader_title, GroupGlyph.Reader, "light"),
+    Appearance("appearance", R.string.appearance, GroupGlyph.Palette),
+    Library("library", R.string.settings_library, GroupGlyph.Folder),
+    Servers("servers", R.string.tab_servers, GroupGlyph.Server, "library"),
+    Wifi("wifi", R.string.wifi_title, GroupGlyph.Wifi, "library"),
+    Storage("storage", R.string.storage_title, GroupGlyph.Disk, "library"),
+    Stats("stats", R.string.stats_title, GroupGlyph.Chart, "library"),
+    Alerts("alerts", R.string.settings_alerts, GroupGlyph.Bell, "library"),
+    Sync("sync", R.string.settings_sync, GroupGlyph.Sync),
+    About("about", R.string.settings_about, GroupGlyph.Info);
+
+    /** The page this one is opened from; null for those in the list (the e-reader page is, on an e-reader). */
+    val parent: SettingsGroup?
+        get() = if (this == EReaderGroup && EReader.active) null else entries.firstOrNull { it.key == parentKey }
 
     val title: String get() = str(titleRes)
 
@@ -123,10 +130,6 @@ private fun entries(): List<SettingEntry> {
         e(SettingsGroup.Appearance, "look:Style:font", R.string.font_title),
         e(SettingsGroup.Appearance, "look:Style:greeting", R.string.greeting_title),
         e(SettingsGroup.Appearance, "look:Covers:corners", R.string.corners_title),
-        e(SettingsGroup.Appearance, "look:Covers:progress", R.string.progress_title),
-        e(SettingsGroup.Appearance, "look:Covers:list", R.string.library_view_title),
-        e(SettingsGroup.Appearance, "look:Covers:readmark", R.string.read_mark_title),
-        e(SettingsGroup.Appearance, "look:Covers:size", R.string.appearance_cover_size),
         e(SettingsGroup.Appearance, "look:Covers:carousel", R.string.carousel_title),
         e(SettingsGroup.Appearance, "look:Covers:animation", R.string.cover_animation),
         e(SettingsGroup.Appearance, "look:Home:starttab", R.string.start_tab_title),
@@ -136,28 +139,25 @@ private fun entries(): List<SettingEntry> {
         e(SettingsGroup.Light, "light", R.string.brightness),
         e(SettingsGroup.EReaderGroup, "ereaderMode", R.string.ereader_mode, "e-ink eink e-reader ereader bigme boox kindle kobo tinta"),
         e(SettingsGroup.EReaderGroup, "ereaderPages", R.string.ereader_pages, "cor color cinza grey gray manga kaleido"),
+        e(SettingsGroup.EReaderGroup, "ereaderBoost", R.string.ereader_boost),
+        e(SettingsGroup.EReaderGroup, "ereaderSmooth", R.string.ereader_smooth),
         e(SettingsGroup.EReaderGroup, "ereaderFlash", R.string.ereader_flash, "piscada atualizar refresh fantasma ghosting limpar"),
         e(SettingsGroup.Light, "ambient", R.string.ambient_light),
         e(SettingsGroup.Light, "warmth", R.string.warm_light),
         e(SettingsGroup.Light, "schedule", R.string.warm_schedule),
-        e(SettingsGroup.Light, "ink", R.string.ink_look, "e-ink kindle"),
-        e(SettingsGroup.Light, "flash", R.string.ink_flash),
+        e(SettingsGroup.Light, "ink", R.string.ink_look, "e-ink kindle tinta papel eletronico"),
         e(SettingsGroup.Light, "clock", R.string.show_clock),
-        e(SettingsGroup.Light, "battery", R.string.show_battery),
         e(SettingsGroup.Light, "focus", R.string.focus_mode),
         e(SettingsGroup.Light, "awake", R.string.keep_screen_on),
         e(SettingsGroup.Light, "rotation", R.string.rotation),
         e(SettingsGroup.Comics, "turn", R.string.page_turn),
         e(SettingsGroup.Comics, "comic3d", R.string.comic3d, "3d livro book lareira biblioteca montanha parque praia chuva noite escrivaninha ambiente lugar place scene"),
-        e(SettingsGroup.Comics, "comicEdition", R.string.edition, "grampeada stapled capa dura brochura hardcover paperback 3d"),
+        e(SettingsGroup.Comics, "fit", R.string.page_fit, "preencher fill largura width tela cheia"),
         e(SettingsGroup.Comics, "spread", R.string.pages_on_screen),
         e(SettingsGroup.Comics, "manga", R.string.manga_mode),
         e(SettingsGroup.Comics, "crop", R.string.crop_margins),
         e(SettingsGroup.Comics, "split", R.string.split_wide),
-        e(SettingsGroup.Comics, "strip", R.string.film_strip),
         e(SettingsGroup.Comics, "fixColors", R.string.fix_colors),
-        e(SettingsGroup.Comics, "denoise", R.string.denoise),
-        e(SettingsGroup.Comics, "sharp", R.string.sharpness),
         e(SettingsGroup.Comics, "taps", R.string.tap_zones),
         e(SettingsGroup.Comics, "volume", R.string.volume_keys),
         e(SettingsGroup.Comics, "keys", R.string.keys_title, "bluetooth teclado keyboard"),
@@ -165,9 +165,6 @@ private fun entries(): List<SettingEntry> {
         e(SettingsGroup.Comics, "sound", R.string.turn_sound),
         e(SettingsGroup.Comics, "gestures", R.string.section_gestures),
         e(SettingsGroup.Comics, "ground", R.string.reader_ground),
-        e(SettingsGroup.Comics, "spine", R.string.spine_shadow),
-        e(SettingsGroup.Comics, "texture", R.string.paper_texture),
-        e(SettingsGroup.Comics, "speed", R.string.turn_speed),
         e(SettingsGroup.Books, "bookTheme", R.string.book_theme, "tema cor papel noite paper night"),
         e(SettingsGroup.Books, "bookSize", R.string.book_size),
         e(SettingsGroup.Books, "bookFont", R.string.book_font, "literata bitter atkinson dyslexic"),
@@ -178,13 +175,9 @@ private fun entries(): List<SettingEntry> {
         e(SettingsGroup.Books, "bookPublisher", R.string.book_publisher),
         e(SettingsGroup.Books, "bookColumns", R.string.book_columns),
         e(SettingsGroup.Books, "bookTurn", R.string.page_turn, "livro book"),
-        e(SettingsGroup.Books, "bookProgress", R.string.book_progress, "kindle tempo time"),
         e(SettingsGroup.Books, "book3d", R.string.scene_book3d, "3d livro book capa cover"),
         e(SettingsGroup.Books, "scene", R.string.scene_place, "lareira biblioteca montanha parque praia chuva noite escrivaninha fire library mountain park beach rain night desk"),
         e(SettingsGroup.Books, "ambientSound", R.string.scene_sound, "som sound"),
-        e(SettingsGroup.Books, "parallax", R.string.scene_parallax),
-        e(SettingsGroup.Books, "bookEdition", R.string.edition, "capa dura brochura hardcover paperback 3d"),
-        e(SettingsGroup.Books, "sceneLight", R.string.scene_light, "luz cor light colour color 3d"),
         e(SettingsGroup.Sync, "sync", R.string.sync_title),
         e(SettingsGroup.Sync, "upload", R.string.upload_title),
         e(SettingsGroup.Sync, "backup", R.string.backup_title),
@@ -236,7 +229,7 @@ private fun summary(group: SettingsGroup, state: LibraryState): String {
             EReader.active -> EReader.device?.let { str(R.string.ereader_summary_on_device, it) } ?: str(R.string.ereader_summary_on)
             else -> str(R.string.ereader_summary_off)
         }
-        SettingsGroup.Comics -> ReaderSettings.get(context).let { r -> r.turnStyle.label + " · " + r.spreadMode.label }
+        SettingsGroup.Comics -> ReaderSettings.get(context).let { r -> r.turnStyle.label + " · " + r.pageFit.label }
         SettingsGroup.Books -> io.github.christiandonatti.fwip.book.BookSettings.get(context).let { b -> b.theme.label + " · ${(b.fontSize * 100).toInt()}%" }
         SettingsGroup.Sync -> if (state.sync.place != null) str(R.string.settings_sync_on) else str(R.string.settings_sync_off)
         SettingsGroup.Wifi -> str(R.string.settings_wifi_summary)
@@ -267,15 +260,16 @@ fun SettingsScreen(
         val gutter = if (maxWidth >= 600.dp) 32.dp else 20.dp
         var open by rememberSaveable { mutableStateOf(start?.substringBefore('/')) }
         var highlight by remember { mutableStateOf(start?.substringAfter('/', "")?.ifEmpty { null }) }
-        val shown = SettingsGroup.of(open) ?: if (twoPane) SettingsGroup.Library else null
+        val shown = SettingsGroup.of(open) ?: if (twoPane) SettingsGroup.Comics else null
         var back by remember { mutableFloatStateOf(0f) }
-        val closingDetail = !twoPane && open != null
+        val closingDetail = open != null && (!twoPane || shown?.parent != null)
+        fun leave() { open = shown?.parent?.key; highlight = null }
 
         // Predictive back: the page shrinks under the finger and goes once the gesture ends.
         PredictiveBackHandler { progress: Flow<BackEventCompat> ->
             try {
                 progress.collect { back = it.progress }
-                if (closingDetail) { open = null; highlight = null } else onClose()
+                if (closingDetail) leave() else onClose()
             } finally {
                 back = 0f
             }
@@ -295,12 +289,12 @@ fun SettingsScreen(
 
         if (twoPane) {
             Row(Modifier.fillMaxSize().then(backLayer)) {
-                GroupList(state, shown, onPick = ::pick, onClose = onClose, modifier = Modifier.width(380.dp).fillMaxHeight(), gutter = 24.dp)
+                GroupList(state, shown?.parent ?: shown, onPick = ::pick, onClose = onClose, modifier = Modifier.width(380.dp).fillMaxHeight(), gutter = 24.dp)
                 Box(Modifier.width(1.dp).fillMaxHeight().background(FwipColors.Stroke))
                 Crossfade(shown, Modifier.weight(1f), animationSpec = tween(220), label = "settings") { g ->
                     if (g != null) {
                         CompositionLocalProvider(LocalSettingHighlight provides highlight) {
-                            GroupPage(g, state, actions, serverActions, syncActions, gutter, wide = true, onBack = null, onBrowse = onBrowse)
+                            GroupPage(g, state, actions, serverActions, syncActions, gutter, wide = true, onBack = if (g.parent != null) ::leave else null, onBrowse = onBrowse, onOpen = { pick(it, null) })
                         }
                     }
                 }
@@ -319,7 +313,7 @@ fun SettingsScreen(
                 } else {
                     Box(Modifier.fillMaxSize().then(backLayer).background(FwipColors.Ink)) {
                         CompositionLocalProvider(LocalSettingHighlight provides highlight) {
-                            GroupPage(g, state, actions, serverActions, syncActions, gutter, wide = false, onBack = { open = null; highlight = null }, onBrowse = onBrowse)
+                            GroupPage(g, state, actions, serverActions, syncActions, gutter, wide = false, onBack = ::leave, onBrowse = onBrowse, onOpen = { pick(it, null) })
                         }
                     }
                 }
@@ -356,18 +350,10 @@ private fun GroupList(
                 // Someone who only reads comics does not need the books group (until a book shows up).
                 val ui = UiSettings.get(LocalContext.current)
                 val hideBooks = ui.readsKind == "comics" && state.items.none { it.isBook }
-                SettingsGroup.entries.filter { !(hideBooks && it == SettingsGroup.Books) }.groupBy { it.sectionRes }.forEach { (section, groups) ->
-                    Text(
-                        str(section).uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = FwipColors.TextMuted,
-                        modifier = Modifier.padding(start = 6.dp, top = 6.dp),
-                    )
-                    Card {
-                        groups.forEachIndexed { i, g ->
-                            if (i > 0) Divider()
-                            GroupRow(g, summary(g, state), g == selected) { onPick(g, null) }
-                        }
+                Card {
+                    SettingsGroup.entries.filter { it.parent == null && !(hideBooks && it == SettingsGroup.Books) }.forEachIndexed { i, g ->
+                        if (i > 0) Divider()
+                        GroupRow(g, summary(g, state), g == selected) { onPick(g, null) }
                     }
                 }
             } else {
@@ -534,10 +520,23 @@ private fun GroupPage(
     wide: Boolean,
     onBack: (() -> Unit)?,
     onBrowse: (Server) -> Unit,
+    onOpen: (SettingsGroup) -> Unit,
 ) {
     val context = LocalContext.current
+    /** Rows to the pages kept inside this one. */
+    val inside: @Composable () -> Unit = {
+        Card {
+            SettingsGroup.entries.filter { it.parent == group }.forEachIndexed { i, g ->
+                if (i > 0) Divider()
+                GroupRow(g, summary(g, state), false) { onOpen(g) }
+            }
+        }
+    }
     when (group) {
-        SettingsGroup.Library -> Page(group.title, gutter, onBack) { LibrarySettings(state, actions) }
+        SettingsGroup.Library -> Page(group.title, gutter, onBack) {
+            LibrarySettings(state, actions)
+            inside()
+        }
         SettingsGroup.Servers -> Column(Modifier.fillMaxSize()) {
             if (onBack != null) Box(Modifier.padding(start = gutter, top = 16.dp)) { CircleIconButton(Icons.Filled.ArrowBack, str(R.string.back), onBack, size = 44.dp) }
             Box(Modifier.padding(top = 16.dp)) { ServersTab(state.servers, serverActions, wide = false, gutter = gutter, onBrowse = onBrowse) }
@@ -549,6 +548,8 @@ private fun GroupPage(
         )
         SettingsGroup.Light -> Page(group.title, gutter, onBack, onReset = { LightSettings.get(context).reset() }) {
             LightComfortSettings(LightSettings.get(context))
+            // On an e-reader it is a page of its own in the list.
+            if (!EReader.active) inside()
         }
         SettingsGroup.EReaderGroup -> Page(group.title, gutter, onBack) { EReaderSettings() }
         SettingsGroup.Comics -> Page(group.title, gutter, onBack, onReset = { ReaderSettings.get(context).reset() }) {
@@ -556,8 +557,8 @@ private fun GroupPage(
         }
         SettingsGroup.Books -> Page(group.title, gutter, onBack, onReset = { io.github.christiandonatti.fwip.book.BookSettings.get(context).reset() }) {
             io.github.christiandonatti.fwip.book.BookTextSettings(io.github.christiandonatti.fwip.book.BookSettings.get(context), LightSettings.get(context))
-            Spacer(Modifier.height(20.dp))
-            io.github.christiandonatti.fwip.book.BookSceneSettings(io.github.christiandonatti.fwip.book.BookSettings.get(context))
+            // Nothing in 3D on e-ink.
+            if (!EReader.active) io.github.christiandonatti.fwip.book.BookSceneSettings(io.github.christiandonatti.fwip.book.BookSettings.get(context))
         }
         SettingsGroup.Sync -> Page(group.title, gutter, onBack) { SyncSettings(state.sync, state.folders, state.servers, syncActions) }
         SettingsGroup.Wifi -> WifiScreen(state.folders, state.servers, gutter, onReceived = actions.refresh, onBack = onBack, handleBack = false)
@@ -612,7 +613,6 @@ private fun LibrarySettings(state: LibraryState, actions: LibraryActions) {
         PillButton(str(R.string.add_folder), actions.addFolder, style = PillStyle.Ghost, height = 48.dp, modifier = Modifier.fillMaxWidth(), leading = { Icon(Icons.Filled.Add, null, Modifier.size(18.dp)) })
         Text(str(R.string.settings_net_folders_hint), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
     }
-    Section(str(R.string.settings_section_more))
     Box(Modifier.settingAnchor("refresh")) {
         SheetButton(str(R.string.refresh_library), actions.refresh, leading = { Icon(Icons.Filled.Refresh, null, Modifier.size(18.dp), tint = FwipColors.Text) })
     }

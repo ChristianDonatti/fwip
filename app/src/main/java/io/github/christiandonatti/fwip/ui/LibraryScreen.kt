@@ -61,6 +61,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowLeft
@@ -163,8 +166,16 @@ private enum class Tab(@androidx.annotation.StringRes val labelRes: Int) {
     val label: String get() = str(labelRes)
 }
 
+/** What the library is seen by: single issues, or shelves of them. */
+internal enum class LibraryView(@androidx.annotation.StringRes private val labelRes: Int, @androidx.annotation.StringRes private val booksRes: Int = labelRes) {
+    Issues(R.string.view_issues, R.string.mode_books), Series(R.string.filter_series), Publishers(R.string.filter_publishers), Folders(R.string.filter_folders);
+
+    fun label(books: Boolean): String = str(if (books) booksRes else labelRes)
+}
+
+/** Which issues are shown. */
 internal enum class Filter(@androidx.annotation.StringRes val labelRes: Int) {
-    All(R.string.filter_all), Series(R.string.filter_series), Publishers(R.string.filter_publishers), Folders(R.string.filter_folders), Unread(R.string.smart_unread), InProgress(R.string.filter_in_progress), Want(R.string.smart_want), Finished(R.string.smart_read),
+    All(R.string.filter_all), Unread(R.string.smart_unread), InProgress(R.string.filter_in_progress), Want(R.string.smart_want), Finished(R.string.smart_read),
     Downloaded(R.string.filter_downloaded), ThisWeek(R.string.filter_this_week);
 
     val label: String get() = str(labelRes)
@@ -223,13 +234,12 @@ fun LibraryScreen(
     var showUpdateNotes by remember { mutableStateOf(false) }
     var dismissedProblems by rememberSaveable { mutableStateOf(setOf<String>()) }
     val lastSettings = remember { arrayOf("") }
-    var libraryFilter by rememberSaveable { mutableStateOf(Filter.All) }
     // Widgets can open a screen directly.
     LaunchedEffect(state.requestedScreen) {
         when (state.requestedScreen) {
             "wifi" -> settingsAt = "wifi"
             "stats" -> showStats = true
-            "new" -> { libraryFilter = Filter.All; tab = Tab.Library }
+            "new" -> { startUi.updateLibraryView(LibraryView.Issues); startUi.updateLibraryShow(Filter.ThisWeek); tab = Tab.Library }
             null -> return@LaunchedEffect
         }
         actions.screenShown()
@@ -238,9 +248,9 @@ fun LibraryScreen(
     val seeAll: (ShelfKind) -> Unit = { kind ->
         when (kind) {
             ShelfKind.Collections -> tab = Tab.Collections
-            ShelfKind.Folders -> { libraryFilter = Filter.Folders; tab = Tab.Library }
-            ShelfKind.Publishers -> { libraryFilter = Filter.Publishers; tab = Tab.Library }
-            else -> { libraryFilter = Filter.Series; tab = Tab.Library }
+            ShelfKind.Folders -> { startUi.updateLibraryView(LibraryView.Folders); tab = Tab.Library }
+            ShelfKind.Publishers -> { startUi.updateLibraryView(LibraryView.Publishers); tab = Tab.Library }
+            else -> { startUi.updateLibraryView(LibraryView.Series); tab = Tab.Library }
         }
     }
     val browsingServer = state.servers.firstOrNull { it.id == browsing }
@@ -259,9 +269,9 @@ fun LibraryScreen(
     val full = remember(all) { if (all.pendingDelete.isEmpty()) all else all.copy(items = all.items.filter { it.comic.id !in all.pendingDelete }) }
     @Suppress("NAME_SHADOWING")
     val state = remember(full, mixed, books) { if (mixed) full.copy(items = full.items.filter { it.isBook == books }) else full }
-    val modeSwitch: (@Composable (Modifier) -> Unit)? = if (!mixed) null else { m ->
-        Segmented(listOf(false, true), books, { if (it) str(R.string.mode_books) else str(R.string.mode_comics) }, { ui.updateLibraryMode(if (it) "books" else "comics") }, m, stretch = m != Modifier)
-    }
+    val modeSwitch: (@Composable () -> Unit)? = if (!mixed) null else ({
+        Segmented(listOf(false, true), books, { if (it) str(R.string.mode_books) else str(R.string.mode_comics) }, { ui.updateLibraryMode(if (it) "books" else "comics") })
+    })
 
     BackHandler(enabled = selection.active) { selection.clear() }
     BackHandler(enabled = shelf != null && !selection.active) { shelfToken = null }
@@ -338,8 +348,11 @@ fun LibraryScreen(
                 browsingServer != null -> (if (browsingServer.kind.isFolder) "net:" else "server:") + browsingServer.id
                 else -> "main"
             }
+            // On e-ink the bar has its own strip of the screen: nothing shows through or behind it.
+            val einkBar = EReader.active && pageKey == "main" && !selection.active
             AnimatedContent(
                 targetState = pageKey,
+                modifier = Modifier.padding(bottom = if (einkBar) 84.dp else 0.dp),
                 transitionSpec = {
                     when {
                         EReader.active -> androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
@@ -404,13 +417,13 @@ fun LibraryScreen(
                                 onTab = { tab = it },
                                 scanning = state.scanning,
                                 onRefresh = actions.refresh,
-                                onAdd = actions.addFolder,
                                 onFolders = { settingsAt = "" },
                                 onSearch = { tab = Tab.Library; searching = true },
                                 onAbout = { settingsAt = "about" },
                                 modeSwitch = modeSwitch,
-                                modifier = Modifier.padding(horizontal = gutter, vertical = if (wide) 24.dp else 12.dp),
+                                modifier = Modifier.padding(horizontal = gutter, vertical = if (wide) 24.dp else 10.dp),
                             )
+                            PullToRefresh(state.scanning, actions.refresh, enabled = full.items.isNotEmpty() && tab != Tab.Servers) {
                             when {
                                 full.items.isEmpty() && tab != Tab.Servers -> EmptyState(state.folders.isEmpty(), state.scanning, actions.addFolder, onServers = { tab = Tab.Servers }, found = state.scanFound)
                                 tab == Tab.Home -> Home(
@@ -430,12 +443,11 @@ fun LibraryScreen(
                                     query = query,
                                     onQuery = { query = it },
                                     onCloseSearch = { searching = false; query = "" },
-                                    filter = libraryFilter,
-                                    onFilter = { libraryFilter = it },
                                     everything = full,
                                     onOpenSetting = { target -> searching = false; query = ""; settingsAt = target },
                                 )
                                 else -> CollectionsTab(state, actions, openShelf, wide, gutter)
+                            }
                             }
                         }
                     }
@@ -489,6 +501,8 @@ fun LibraryScreen(
                     onClose = { selection.clear() },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
+            } else if (einkBar) {
+                PhoneTabBar(tab, onTab = { tab = it }, Modifier.align(Alignment.BottomCenter), tabs = !wide && shelf == null, arrows = true)
             } else if (!wide && shelf == null && browsingServer == null && settingsAt == null && !showStats && !(fresh && !ui.welcomed) && (state.items.isNotEmpty() || tab == Tab.Servers)) {
                 PhoneTabBar(tab, onTab = { tab = it }, Modifier.align(Alignment.BottomCenter))
             }
@@ -641,26 +655,27 @@ private fun Header(
     onTab: (Tab) -> Unit,
     scanning: Boolean,
     onRefresh: () -> Unit,
-    onAdd: () -> Unit,
     onFolders: () -> Unit,
     onSearch: () -> Unit,
     onAbout: () -> Unit,
-    modeSwitch: (@Composable (Modifier) -> Unit)? = null,
+    modeSwitch: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val button = if (wide) 46.dp else 44.dp
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
-        FwipLogo(
-            size = if (wide) 22 else 19,
-            modifier = Modifier
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClickLabel = str(R.string.about), onClick = onAbout)
-                .padding(4.dp),
-        )
-        if (wide && modeSwitch != null) {
-            Spacer(Modifier.width(20.dp))
-            modeSwitch(Modifier)
+    Row(modifier.fillMaxWidth().height(50.dp), verticalAlignment = Alignment.CenterVertically) {
+        // On a phone the comics and books switch takes the place of the name: one line is enough.
+        if (wide || modeSwitch == null) {
+            FwipLogo(
+                size = if (wide) 22 else 19,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClickLabel = str(R.string.about), onClick = onAbout)
+                    .padding(4.dp),
+            )
+        }
+        if (modeSwitch != null) {
+            if (wide) Spacer(Modifier.width(20.dp))
+            modeSwitch()
         }
         Spacer(Modifier.weight(1f))
         if (wide) {
@@ -668,27 +683,51 @@ private fun Header(
             Spacer(Modifier.weight(1f))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CircleIconButton(Icons.Filled.Search, str(R.string.search), onSearch, size = button)
             if (scanning) {
                 Box(Modifier.size(button), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(Modifier.size(20.dp), color = FwipColors.TextSoft, strokeWidth = 2.dp)
                 }
-            } else {
+            } else if (EReader.active) {
+                // Lists do not follow the finger on e-ink, so there is no pulling them down.
                 CircleIconButton(Icons.Filled.Refresh, str(R.string.refresh_library), onRefresh, size = button)
             }
-            CircleIconButton(Icons.Filled.Add, str(R.string.add_folder), onAdd, size = button)
+            CircleIconButton(Icons.Filled.Search, str(R.string.search), onSearch, size = button)
             CircleIconButton(Icons.Filled.Settings, str(R.string.app_settings), onFolders, size = button)
         }
     }
-    // On a phone the switch gets its own line under the header, full width.
-    if (!wide && modeSwitch != null) modeSwitch(Modifier.fillMaxWidth())
-    }
+}
+
+/** Pulling a list down looks for new files, as the refresh button did. */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun PullToRefresh(scanning: Boolean, onRefresh: () -> Unit, enabled: Boolean, content: @Composable () -> Unit) {
+    if (!enabled || EReader.active) return content()
+    // The spinner only answers the pull; a scan the app started itself shows in the header.
+    var pulled by remember { mutableStateOf(false) }
+    LaunchedEffect(scanning) { if (!scanning) pulled = false }
+    LaunchedEffect(pulled) { if (pulled) { kotlinx.coroutines.delay(1500); if (!scanning) pulled = false } }
+    val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
+        isRefreshing = pulled,
+        onRefresh = { pulled = true; onRefresh() },
+        state = pull,
+        modifier = Modifier.fillMaxSize(),
+        indicator = {
+            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+                state = pull,
+                isRefreshing = pulled,
+                modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = FwipColors.PanelHigh,
+                color = FwipColors.Amber,
+            )
+        },
+    ) { content() }
 }
 
 @Composable
-private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit, modifier: Modifier = Modifier, stretch: Boolean = false) {
+private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, onPick: (T) -> Unit) {
     Row(
-        modifier
+        Modifier
             .clip(CircleShape)
             .background(FwipColors.Surface)
             .border(1.dp, FwipColors.Stroke, CircleShape)
@@ -698,15 +737,15 @@ private fun <T> Segmented(options: List<T>, selected: T, label: (T) -> String, o
         options.forEach { t ->
             val on = t == selected
             Box(
-                (if (stretch) Modifier.weight(1f) else Modifier)
-                    .height(40.dp)
+                Modifier
+                    .height(38.dp)
                     .clip(CircleShape)
                     .background(if (on) FwipColors.Text else Color.Transparent)
                     .clickable(role = Role.Tab) { onPick(t) }
-                    .padding(horizontal = 18.dp),
+                    .padding(horizontal = 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label(t), style = MaterialTheme.typography.labelMedium, color = if (on) FwipColors.Ink else FwipColors.TextSoft)
+                Text(label(t), maxLines = 1, style = MaterialTheme.typography.labelMedium, color = if (on) FwipColors.Ink else FwipColors.TextSoft)
             }
         }
     }
@@ -786,12 +825,12 @@ internal fun subtitle(item: LibraryItem): String {
 }
 
 /** Shelves worth surfacing on the home screen: what you are reading, series, your collections. */
-internal fun homeShelves(state: LibraryState): List<Pair<Shelf, List<LibraryItem>>> {
+internal fun homeShelves(state: LibraryState, hidden: Set<SmartKind> = emptySet()): List<Pair<Shelf, List<LibraryItem>>> {
     val out = mutableListOf<Pair<Shelf, List<LibraryItem>>>()
     val reading = state.continueReading
-    if (reading.isNotEmpty()) out += Shelf.Smart(SmartKind.Reading) to reading
+    if (reading.isNotEmpty() && SmartKind.Reading !in hidden) out += Shelf.Smart(SmartKind.Reading) to reading
     val want = state.itemsOf(Shelf.Smart(SmartKind.Want))
-    if (want.isNotEmpty()) out += Shelf.Smart(SmartKind.Want) to want
+    if (want.isNotEmpty() && SmartKind.Want !in hidden) out += Shelf.Smart(SmartKind.Want) to want
     state.collections.filter { it.comicIds.isNotEmpty() }.forEach { c ->
         out += Shelf.Custom(c.id, c.name) to state.itemsOf(Shelf.Custom(c.id, c.name))
     }
@@ -834,11 +873,6 @@ internal fun SectionTitle(text: String, action: String? = null, onAction: (() ->
             )
         }
     }
-}
-
-internal fun seriesSubtitle(list: List<LibraryItem>): String {
-    val read = list.count { it.progress?.finished == true }
-    return if (read > 0) str(R.string.n_issues_read, list.size, read) else str(R.string.n_issues, list.size)
 }
 
 @Composable
@@ -893,14 +927,14 @@ private fun LibraryTab(
     query: String,
     onQuery: (String) -> Unit,
     onCloseSearch: () -> Unit,
-    filter: Filter,
-    onFilter: (Filter) -> Unit,
     /** Search looks through everything, comics and books, whatever the switch shows. */
     everything: LibraryState = state,
     onOpenSetting: (String) -> Unit = {},
 ) {
-    var sort by rememberSaveable { mutableStateOf(SortOrder.Title) }
     val ui = UiSettings.get(androidx.compose.ui.platform.LocalContext.current)
+    val view = ui.libraryView
+    val filter = ui.libraryShow
+    val sort = ui.librarySort
     val minCell = (if (wide) 160.dp else 104.dp) * ui.coverScale
     val shelfCell = (if (wide) 220.dp else 150.dp) * ui.coverScale.coerceIn(0.8f, 1.6f)
     val bigTitles = wide || ui.coverScale > 1.35f
@@ -912,12 +946,12 @@ private fun LibraryTab(
         state = libraryGrid,
         columns = GridCells.Adaptive(
             when {
-                filter == Filter.Series || filter == Filter.Folders || filter == Filter.Publishers -> shelfCell
+                view != LibraryView.Issues -> shelfCell
                 ui.libraryList -> if (wide) 380.dp else 300.dp
                 else -> minCell
             }
         ),
-        contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = if (wide) 32.dp else 110.dp),
+        contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = listBottom(wide)),
         horizontalArrangement = Arrangement.spacedBy(if (wide) 22.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 18.dp),
         modifier = Modifier.pinchToResize(ui::scaleCovers, ui::saveCoverScale),
@@ -963,7 +997,7 @@ private fun LibraryTab(
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             matchingSeries.take(20).forEach { (shelf, list) ->
-                                ShelfCard(shelf.title, list, onClick = { openShelf(shelf) }, modifier = Modifier.width(if (wide) 280.dp else 220.dp), subtitle = seriesSubtitle(list), shelf = shelf)
+                                ShelfCard(shelf.title, list, onClick = { openShelf(shelf) }, modifier = Modifier.width(if (wide) 280.dp else 220.dp), shelf = shelf)
                             }
                         }
                     }
@@ -991,22 +1025,28 @@ private fun LibraryTab(
             return@LazyVerticalGrid
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
-            Row(
-                Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Filter.entries.forEach { f -> Chip(f.label, f == filter) { onFilter(f) } }
-                if (filter != Filter.Series && filter != Filter.Folders && filter != Filter.Publishers) {
-                    Spacer(Modifier.width(8.dp))
-                    Chip(str(R.string.sort_by, sort.label), false) { sort = SortOrder.entries[(sort.ordinal + 1) % SortOrder.entries.size] }
-                    Chip(if (ui.libraryList) str(R.string.view_grid) else str(R.string.view_list), false) { ui.updateLibraryList(!ui.libraryList); ui.updateBookSpines(false) }
-                    if (allBooks) Chip(str(R.string.view_spines), ui.bookSpines && !ui.libraryList) { ui.updateBookSpines(!ui.bookSpines); if (ui.libraryList) ui.updateLibraryList(false) }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                        Segmented(LibraryView.entries, view, { it.label(allBooks) }, ui::updateLibraryView)
+                    }
+                    if (view == LibraryView.Issues) LibraryLayoutButton(ui, allBooks)
+                }
+                if (view == LibraryView.Issues) {
+                    Row(
+                        Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SortButton(sort, ui::updateLibrarySort)
+                        // Tapping the chosen one again shows everything.
+                        (Filter.entries - Filter.All).forEach { f -> Chip(f.label, f == filter) { ui.updateLibraryShow(if (f == filter) Filter.All else f) } }
+                    }
                 }
             }
         }
-        when (filter) {
-            Filter.Series -> {
+        when (view) {
+            LibraryView.Series -> {
                 val series = state.series
                 if (series.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -1014,22 +1054,22 @@ private fun LibraryTab(
                     }
                 }
                 items(series, key = { it.first.key }) { (shelf, list) ->
-                    ShelfCard(shelf.title, list, onClick = { openShelf(shelf) }, subtitle = seriesSubtitle(list), shelf = shelf)
+                    ShelfCard(shelf.title, list, onClick = { openShelf(shelf) }, shelf = shelf)
                 }
             }
-            Filter.Folders -> items(state.folderShelves, key = { "f:" + it.first.name }) { (shelf, list) ->
+            LibraryView.Folders -> items(state.folderShelves, key = { "f:" + it.first.name }) { (shelf, list) ->
                 ShelfCard(shelf.title, list, onClick = { openShelf(shelf) }, shelf = shelf)
             }
-            Filter.Publishers -> {
+            LibraryView.Publishers -> {
                 val pubs = state.publisherShelves
                 if (pubs.isEmpty()) {
                     item(span = { GridItemSpan(maxLineSpan) }) { Hint(str(R.string.publishers_hint)) }
                 }
                 items(pubs, key = { "p:" + it.first.name }) { (shelf, list) ->
-                    ShelfCard(shelf.title, list, onClick = { openShelf(shelf) }, subtitle = seriesSubtitle(list), shelf = shelf)
+                    ShelfCard(shelf.title, list, onClick = { openShelf(shelf) }, shelf = shelf)
                 }
             }
-            else -> {
+            LibraryView.Issues -> {
                 val list = when (filter) {
                     Filter.Unread -> state.items.filter { it.matches(SmartKind.Unread) }
                     Filter.Want -> state.items.filter { it.matches(SmartKind.Want) }
@@ -1050,6 +1090,7 @@ private fun LibraryTab(
                                 Filter.Finished -> str(R.string.none_read)
                                 Filter.Unread -> str(R.string.all_read)
                                 Filter.InProgress -> str(R.string.filter_in_progress_empty)
+                                Filter.Want -> str(R.string.want_empty)
                                 Filter.Downloaded -> str(R.string.filter_downloaded_empty)
                                 Filter.ThisWeek -> str(R.string.filter_this_week_empty)
                                 else -> str(R.string.all_read)
@@ -1069,8 +1110,74 @@ private fun LibraryTab(
             }
         }
     }
-    EinkPager(libraryGrid, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = if (wide) 28.dp else 118.dp))
+    EinkPager(libraryGrid)
     }
+}
+
+/** "Order: title", opening the choices. */
+@Composable
+private fun SortButton(sort: SortOrder, onPick: (SortOrder) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .height(40.dp)
+                .clip(CircleShape)
+                .border(1.dp, FwipColors.Stroke, CircleShape)
+                .clickable(role = Role.DropdownList) { open = true }
+                .padding(start = 16.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(str(R.string.sort_by, sort.label), style = MaterialTheme.typography.labelMedium, color = FwipColors.TextSoft, maxLines = 1)
+            Icon(Icons.Filled.KeyboardArrowDown, null, tint = FwipColors.TextMuted, modifier = Modifier.size(18.dp))
+        }
+        Menu(open, { open = false }, SortOrder.entries.map { o -> Triple(o.label, o == sort) { onPick(o) } })
+    }
+}
+
+/** Covers, a list or (for books) spines on a shelf. */
+@Composable
+private fun LibraryLayoutButton(ui: UiSettings, books: Boolean) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        CircleIconButton(if (ui.libraryList) Icons.Filled.Menu else GridIcon, str(R.string.library_view_title), { open = true }, size = 46.dp)
+        Menu(open, { open = false }, buildList {
+            add(Triple(str(R.string.view_grid_name), !ui.libraryList && !(books && ui.bookSpines)) { ui.updateLibraryList(false); ui.updateBookSpines(false) })
+            add(Triple(str(R.string.view_list_name), ui.libraryList) { ui.updateLibraryList(true) })
+            if (books) add(Triple(str(R.string.view_spines), !ui.libraryList && ui.bookSpines) { ui.updateLibraryList(false); ui.updateBookSpines(true) })
+        })
+    }
+}
+
+/** A small menu of choices, the current one checked. */
+@Composable
+private fun Menu(open: Boolean, onDismiss: () -> Unit, options: List<Triple<String, Boolean, () -> Unit>>) {
+    androidx.compose.material3.DropdownMenu(
+        expanded = open,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(18.dp),
+        containerColor = FwipColors.PanelHigh,
+        border = androidx.compose.foundation.BorderStroke(1.dp, FwipColors.Stroke),
+    ) {
+        options.forEach { (label, on, pick) ->
+            androidx.compose.material3.DropdownMenuItem(
+                text = { Text(label, style = MaterialTheme.typography.labelLarge, color = FwipColors.Text) },
+                onClick = { pick(); onDismiss() },
+                trailingIcon = if (on) ({ Icon(Icons.Filled.Check, null, tint = FwipColors.Amber, modifier = Modifier.size(18.dp)) }) else null,
+            )
+        }
+    }
+}
+
+/** Four little squares: covers in a grid. */
+private val GridIcon: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    androidx.compose.ui.graphics.vector.ImageVector.Builder("grid", 24.dp, 24.dp, 24f, 24f).apply {
+        addPath(
+            androidx.compose.ui.graphics.vector.PathParser().parsePathString("M4,4h7v7h-7z M13,4h7v7h-7z M4,13h7v7h-7z M13,13h7v7h-7z").toNodes(),
+            fill = androidx.compose.ui.graphics.SolidColor(Color.Black),
+        )
+    }.build()
 }
 
 /** Accent- and case-insensitive text for matching ("Ação" finds "acao"). */
@@ -1151,7 +1258,7 @@ private fun SelectionBar(
             .fillMaxWidth()
             .height(64.dp)
             .clip(CircleShape)
-            .background(FwipColors.Panel.copy(alpha = 0.95f))
+            .background(if (EReader.active) FwipColors.Panel else FwipColors.Panel.copy(alpha = 0.95f))
             .border(1.dp, FwipColors.Stroke, CircleShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1190,9 +1297,12 @@ private fun CollectionsTab(
     var creating by remember { mutableStateOf(false) }
     val smart = listOf(SmartKind.Reading, SmartKind.Want, SmartKind.Unread, SmartKind.Finished, SmartKind.Recent).map { Shelf.Smart(it) }
 
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    EinkPager(grid)
     LazyVerticalGrid(
+        state = grid,
         columns = GridCells.Adaptive(if (wide) 220.dp else 150.dp),
-        contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = if (wide) 32.dp else 110.dp),
+        contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = listBottom(wide)),
         horizontalArrangement = Arrangement.spacedBy(if (wide) 22.dp else 12.dp),
         verticalArrangement = Arrangement.spacedBy(if (wide) 22.dp else 12.dp),
     ) {
@@ -1399,7 +1509,7 @@ private fun ShelfScreen(
                         val publisher = list.firstNotNullOfOrNull { it.meta?.publisher }
                         Text(
                             listOfNotNull(
-                                if (read > 0) str(R.string.count_read, countLabel(list.size), read) else countLabel(list.size),
+                                countLabel(list),
                                 publisher,
                                 years.takeIf { it.isNotEmpty() }?.let { y -> if (y.min() == y.max()) "${y.min()}" else "${y.min()}-${y.max()}" },
                             ).joinToString(" · "),
@@ -1467,7 +1577,7 @@ private fun ShelfScreen(
             CoverTile(it, onOpen = { openHere(it) }, onMenu = { onMenu(it) }, wide = wide || ui.coverScale > 1.35f, selection = selection)
         }
     }
-    EinkPager(gridState, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = 28.dp))
+    EinkPager(gridState)
     }
 
     if (reordering && collection != null) {
@@ -1493,17 +1603,19 @@ private fun ShelfScreen(
 }
 
 @Composable
-private fun PhoneTabBar(tab: Tab, onTab: (Tab) -> Unit, modifier: Modifier = Modifier) {
+private fun PhoneTabBar(tab: Tab, onTab: (Tab) -> Unit, modifier: Modifier = Modifier, tabs: Boolean = true, arrows: Boolean = false) {
     Row(
         modifier
             .padding(horizontal = 12.dp, vertical = 14.dp)
             .fillMaxWidth()
             .height(64.dp)
             .clip(RoundedCornerShape(26.dp))
-            .background(FwipColors.Panel.copy(alpha = 0.92f))
-            .border(1.dp, FwipColors.Stroke, RoundedCornerShape(26.dp)),
+            .background(if (EReader.active) FwipColors.Panel else FwipColors.Panel.copy(alpha = 0.94f))
+            .border(if (EReader.active) 1.5.dp else 1.dp, if (EReader.active) FwipColors.Text else FwipColors.Stroke, RoundedCornerShape(26.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (tabs) Arrangement.Start else Arrangement.Center,
     ) {
-        visibleTabs().forEach { t ->
+        if (tabs) visibleTabs().forEach { t ->
             val on = t == tab
             Box(
                 Modifier
@@ -1516,12 +1628,13 @@ private fun PhoneTabBar(tab: Tab, onTab: (Tab) -> Unit, modifier: Modifier = Mod
                     Modifier
                         .clip(CircleShape)
                         .background(if (on) FwipColors.Text else Color.Transparent)
-                        .padding(horizontal = 10.dp, vertical = 9.dp)
+                        .padding(horizontal = if (arrows) 6.dp else 10.dp, vertical = 9.dp)
                 ) {
                     Text(t.label, style = MaterialTheme.typography.labelMedium, color = if (on) FwipColors.Ink else FwipColors.TextMuted, maxLines = 1)
                 }
             }
         }
+        if (arrows) EinkArrows(Modifier.padding(horizontal = 10.dp))
     }
 }
 

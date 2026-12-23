@@ -459,9 +459,10 @@ private fun BookReader(
         }
         val fraction = locator?.locations?.totalProgression?.toFloat() ?: 0f
         val bookPage = bookPageRect(wPx, hPx, topInset + with(density) { 22.dp.toPx() }, bottomInset + with(density) { 48.dp.toPx() }, settings.bookScale, spread)
-        val edition = settings.bookEdition.resolve(comic = false, pages = book.total)
+        val edition = editionOf(comic = false, pages = book.total)
         val shape = remember(bookPage, spread, edition, (fraction * 200).toInt()) { BookShape(bookPage, spread, edition, fraction, book.total) }
-        val sceneLight = if (settings.sceneLight) SceneLight.of(settings.scene) else SceneLight.Neutral.copy(fromDegrees = SceneLight.of(settings.scene).fromDegrees)
+        val sceneLight = SceneLight.of(settings.scene)
+        val sceneMotion = !reduceMotion && ink == InkLook.Off
         // At its very beginning the book lies shut, showing its cover, until the first turn.
         var userOpened by remember { mutableStateOf(false) }
         val atStart = locator?.let { atBookStart(publication, it) } ?: false
@@ -516,12 +517,7 @@ private fun BookReader(
                         }
                     },
             ) {
-                io.github.christiandonatti.fwip.book.scene.SceneBackground(
-                    scene = settings.scene,
-                    photo = settings.isPhoto(settings.scene) && io.github.christiandonatti.fwip.book.scene.scenePhotoExists(context, settings.scene),
-                    motion = settings.sceneMotion && !reduceMotion && ink == InkLook.Off,
-                    parallax = settings.parallax && !reduceMotion,
-                )
+                io.github.christiandonatti.fwip.book.scene.SceneBackground(settings.scene, motion = sceneMotion)
             }
             BookBody(shape, board, Color(pageBg), sceneLight)
         }
@@ -544,17 +540,12 @@ private fun BookReader(
         // While a page turns, the turn covers the pages anyway (and one layer less over it is easier on GPUs).
         if (book3d && turner.turn == null) BookFront(shape, sceneLight)
         TurnOverlay(turner, Color(pageBg))
-        if (book3d) SceneLightLayer(shape, sceneLight, settings.sceneMotion && !reduceMotion && ink == InkLook.Off)
+        if (book3d) SceneLightLayer(shape, sceneLight, sceneMotion)
         if (book3d) {
             BookCover(
                 shape, remember(cover) { cover?.asImageBitmap() }, board, ready = pagePainted, closed = showEnd || shut,
                 place = {
-                    io.github.christiandonatti.fwip.book.scene.SceneBackground(
-                        scene = settings.scene,
-                        photo = settings.isPhoto(settings.scene) && io.github.christiandonatti.fwip.book.scene.scenePhotoExists(context, settings.scene),
-                        motion = settings.sceneMotion && !reduceMotion && ink == InkLook.Off,
-                        parallax = settings.parallax && !reduceMotion,
-                    )
+                    io.github.christiandonatti.fwip.book.scene.SceneBackground(settings.scene, motion = sceneMotion)
                 },
             )
         }

@@ -84,8 +84,8 @@ internal enum class ShelfKind(@androidx.annotation.StringRes private val labelRe
     val label: String get() = str(labelRes)
 }
 
-private fun shelvesOf(state: LibraryState, kind: ShelfKind): List<Pair<Shelf, List<LibraryItem>>> = when (kind) {
-    ShelfKind.All -> homeShelves(state)
+private fun shelvesOf(state: LibraryState, kind: ShelfKind, hidden: Set<SmartKind> = emptySet()): List<Pair<Shelf, List<LibraryItem>>> = when (kind) {
+    ShelfKind.All -> homeShelves(state, hidden)
     // Series being read first, then the rest by name.
     ShelfKind.Series -> {
         val recent = state.homeSeries
@@ -113,11 +113,13 @@ internal fun ShelfStrip(
     onSeeAll: (ShelfKind) -> Unit,
     gutter: Dp,
     cardWidth: Dp = 300.dp,
+    /** Automatic shelves the home screen already shows as rows of their own. */
+    hidden: Set<SmartKind> = emptySet(),
 ) {
     var kind by rememberSaveable { mutableStateOf(ShelfKind.All) }
     var creating by remember { mutableStateOf(false) }
     val kinds = ShelfKind.entries.filter { it == ShelfKind.All || it == ShelfKind.Collections || shelvesOf(state, it).isNotEmpty() }
-    val shelves = shelvesOf(state, kind)
+    val shelves = shelvesOf(state, kind, hidden)
     val listState = rememberLazyListState()
     LaunchedEffect(kind) { listState.scrollToItem(0) }
 
@@ -206,7 +208,8 @@ private fun shelfKey(s: Shelf): String = when (s) {
 private fun ShelfStripCard(shelf: Shelf, list: List<LibraryItem>, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val glow = ShelfLooks.color(shelf) ?: list.firstOrNull()?.glowColor() ?: FwipColors.Glow
     val art = ShelfLooks.cover(shelf)
-    val read = list.count { it.progress?.finished == true }
+    // How far along the whole shelf is, comics half way through included.
+    val done = if (list.isEmpty()) 0f else list.sumOf { i -> (if (i.progress?.finished == true) 1f else i.progress?.fraction ?: 0f).toDouble() }.toFloat() / list.size
     Row(
         modifier
             .height(STRIP_CARD_H)
@@ -266,12 +269,12 @@ private fun ShelfStripCard(shelf: Shelf, list: List<LibraryItem>, modifier: Modi
             )
             Text(shelf.title, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                if (read > 0) str(R.string.count_read, countLabel(list.size), read) else countLabel(list.size),
+                countLabel(list),
                 style = MaterialTheme.typography.bodySmall,
                 color = FwipColors.TextMuted,
                 maxLines = 1,
             )
-            if (list.isNotEmpty()) ProgressBar(read / list.size.toFloat(), glow, Modifier.fillMaxWidth())
+            if (done > 0f) ProgressBar(done, glow, Modifier.fillMaxWidth())
         }
     }
 }
@@ -340,7 +343,7 @@ internal fun Home(
     Box(Modifier.fillMaxSize()) {
     LazyColumn(
         state = homeList,
-        contentPadding = PaddingValues(top = if (layout == HomeLayout.Landscape) 0.dp else 8.dp, bottom = if (wide) 40.dp else 110.dp),
+        contentPadding = PaddingValues(top = if (layout == HomeLayout.Landscape) 0.dp else 8.dp, bottom = listBottom(wide)),
         verticalArrangement = Arrangement.spacedBy(if (layout == HomeLayout.Phone) 24.dp else 30.dp),
     ) {
         parts.forEach { part ->
@@ -372,7 +375,11 @@ internal fun Home(
                     if (reading.isNotEmpty()) item(key = part.key) { CoverRow(str(R.string.continue_reading), reading, actions, onMenu, gutter, coverW = rowCover) }
                 }
                 HomePart.Shelf -> item(key = part.key) {
-                    ShelfStrip(state, actions, openShelf, onSeeAll, gutter, cardWidth = if (layout == HomeLayout.Phone) 270.dp else 310.dp)
+                    ShelfStrip(state, actions, openShelf, onSeeAll, gutter, cardWidth = if (layout == HomeLayout.Phone) 270.dp else 310.dp, hidden = buildSet {
+                        // What the hero and the rows show is not repeated on the shelf.
+                        if (hasHero || parts.any { it.part == HomePart.Continue }) add(SmartKind.Reading)
+                        if (parts.any { it.part == HomePart.Want }) add(SmartKind.Want)
+                    })
                 }
                 HomePart.Week -> item(key = part.key) { WeekCard(week, onStats, compact = layout == HomeLayout.Phone, modifier = Modifier.padding(horizontal = gutter)) }
                 HomePart.Want -> {
@@ -407,7 +414,7 @@ internal fun Home(
             }
         }
     }
-    EinkPager(homeList, Modifier.align(Alignment.BottomEnd).padding(end = 14.dp, bottom = if (wide) 28.dp else 118.dp))
+    EinkPager(homeList)
     }
     }
 }
