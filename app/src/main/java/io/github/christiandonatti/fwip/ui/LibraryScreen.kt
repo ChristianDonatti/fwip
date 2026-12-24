@@ -5,6 +5,11 @@
 
 package io.github.christiandonatti.fwip.ui
 
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.ui.draganddrop.toAndroidDragEvent
 
@@ -706,22 +711,57 @@ private fun PullToRefresh(scanning: Boolean, onRefresh: () -> Unit, enabled: Boo
     var pulled by remember { mutableStateOf(false) }
     LaunchedEffect(scanning) { if (!scanning) pulled = false }
     LaunchedEffect(pulled) { if (pulled) { kotlinx.coroutines.delay(1500); if (!scanning) pulled = false } }
-    val pull = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
-    androidx.compose.material3.pulltorefresh.PullToRefreshBox(
-        isRefreshing = pulled,
-        onRefresh = { pulled = true; onRefresh() },
-        state = pull,
-        modifier = Modifier.fillMaxSize(),
-        indicator = {
-            androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
-                state = pull,
-                isRefreshing = pulled,
-                modifier = Modifier.align(Alignment.TopCenter),
-                containerColor = FwipColors.PanelHigh,
-                color = FwipColors.Amber,
-            )
-        },
-    ) { content() }
+    val spinner = androidx.compose.material3.pulltorefresh.rememberPullToRefreshState()
+    val threshold = with(androidx.compose.ui.platform.LocalDensity.current) {
+        androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.PositionalThreshold.toPx()
+    }
+    val pull = remember(threshold) { PullDistance(threshold) }
+    val scope = rememberCoroutineScope()
+    val refresh by rememberUpdatedState(onRefresh)
+    LaunchedEffect(pulled) { if (pulled) spinner.animateToThreshold() else spinner.animateToHidden() }
+    val connection = remember(pull, spinner) {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                if (source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput || available.y >= 0f || !pull.active) return Offset.Zero
+                val taken = pull.up(available.y)
+                show()
+                return Offset(0f, taken)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                if (source != androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput || available.y <= 0f || pulled) return Offset.Zero
+                pull.down(available.y)
+                show()
+                return Offset(0f, available.y)
+            }
+
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (!pull.active) return androidx.compose.ui.unit.Velocity.Zero
+                if (pull.release()) {
+                    pulled = true
+                    refresh()
+                } else {
+                    scope.launch { spinner.animateToHidden() }
+                }
+                return if (available.y > 0f) available else androidx.compose.ui.unit.Velocity.Zero
+            }
+
+            private fun show() {
+                val at = pull.fraction
+                scope.launch { spinner.snapTo(at) }
+            }
+        }
+    }
+    Box(Modifier.fillMaxSize().nestedScroll(connection)) {
+        content()
+        androidx.compose.material3.pulltorefresh.PullToRefreshDefaults.Indicator(
+            state = spinner,
+            isRefreshing = pulled,
+            modifier = Modifier.align(Alignment.TopCenter),
+            containerColor = FwipColors.PanelHigh,
+            color = FwipColors.Amber,
+        )
+    }
 }
 
 @Composable

@@ -174,6 +174,7 @@ if part scroll; then
 screen 1080 2400 420
 prefs fwip_ereader mode=Off
 restart 16
+# The pulls to the top in between also refresh, which once left the list stuck for the next drags.
 # With gesture navigation the launcher of the emulator takes touches from the lower third as "swipe
 # up to go home" (its area is measured for the real screen, not for this one). Buttons instead.
 timeout 20 adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton; sleep 6
