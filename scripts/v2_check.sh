@@ -29,6 +29,8 @@ crashes() {
 }
 LOOK="welcomed=true comicTips=true bookTips=true seenVersion=i:999999"
 
+# The places stand still here: the emulator's software graphics give up under constant motion.
+still() { timeout 20 adb shell settings put global animator_duration_scale "$1"; }
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
@@ -54,7 +56,8 @@ PY
 # [parts:reading,eink] in the commit message walks only those screens.
 PARTS=$(git log -1 --format=%B | grep -o '\[parts:[a-z,]*\]' | sed 's/.*://;s/]//'); PARTS=${PARTS:-tablet,upright,phone,reading,eink}
 part() { case ",$PARTS," in *,$1,*) return 0;; esac; return 1; }
-screen 1920 1200 240
+# A phone from the start when no tablet is asked for: the tablet's taskbar can linger otherwise.
+if part tablet || part upright; then screen 1920 1200 240; else screen 1080 2400 420; fi
 adb shell pm clear $APP
 adb shell "run-as $APP mkdir -p files/Baixadas shared_prefs"
 for k in 1 2 3; do prefs fwip_ui $LOOK; adb shell "run-as $APP cat shared_prefs/fwip_ui.xml" | grep -q welcomed && break; done
@@ -63,10 +66,10 @@ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Qui
 restart 35
 # Reading, for something to show: one read through, one halfway.
 openb PepperCarrot_01.cbz
-for k in $(seq 1 10); do tap 1840 600 1; done
+for k in $(seq 1 10); do tap $(( W - 80 )) $(( H / 2 )) 1; done
 shot t00-end-card 2
 back; back
-openb PepperCarrot_02.cbz; tap 1840 600; tap 1840 600; back
+openb PepperCarrot_02.cbz; tap $(( W - 80 )) $(( H / 2 )); tap $(( W - 80 )) $(( H / 2 )); back
 
 if part tablet; then
 restart 14
@@ -98,14 +101,18 @@ stopapp; prefs fwip_reader fit=Width; openb PepperCarrot_03.cbz; shot t26-fill 1
 crashes reader
 # Places.
 prefs fwip_reader comic3d=true
+still 0
 for sc in Fireplace Beach Mountain Night; do stopapp; prefs fwip_books scene=$sc ambientSound=false; openb PepperCarrot_01.cbz 10; tap 1840 600 3; shot t30-place-$sc 1; done
+still 1
 crashes places
 
 fi
 
 if part upright; then
 screen 1200 1920 240
+still 0
 for sc in Desk Library Fireplace Mountain Park Rain Beach Night; do stopapp; prefs fwip_books scene=$sc ambientSound=false book3d=true; openb PepperCarrot_01.cbz 10; tap 1140 960 3; shot u01-place-$sc 1; done
+still 1
 prefs fwip_reader comic3d=false
 restart 14; shot u02-home 2; ui '^Library\|'; shot u03-library
 crashes upright
@@ -135,15 +142,16 @@ fi
 if part reading; then
 screen 1080 2400 420
 restart 16
-shot p02-home-a 1
-timeout 20 adb shell input swipe 540 1800 540 600 1500 & sleep 1; timeout 20 adb exec-out screencap -p > $OUT/p02-home-b-mid.png; wait $!; shot p02-home-c 1
-timeout 20 adb shell input swipe 900 1500 900 500 700; shot p02-home-d 1
-timeout 20 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp"
+shot p02-home-a 1; up; shot p02-home-b 1
+timeout 20 adb shell dumpsys input | grep -E "name=.*(fwip|[Tt]askbar|Launcher|Navigation|Gesture)|touchableRegion" | head -40
+timeout 20 adb shell input swipe 900 1500 900 500 700; shot p02-home-c 1
 prefs fwip_reader turn2=Scroll; stopapp; openb Long_Strip_01.cbz 10; shot p24-webtoon 1
 timeout 20 adb shell "input tap 540 1200; input tap 540 1200"; sleep 1; shot p25-webtoon-zoom 1
 prefs fwip_reader comic3d=true
+still 0
 for sc in Library Fireplace Rain Beach; do stopapp; prefs fwip_books scene=$sc ambientSound=false book3d=true; openb PepperCarrot_01.cbz 10; tap 1000 1200 3; shot p30-place-$sc 1; done
 stopapp; openb Dom_Casmurro.epub 18; tap 1000 1200 3; shot p31-book3d 1
+still 1
 prefs fwip_books ambientSound=false; stopapp; openb Dom_Casmurro.epub 16; tap 540 1200; shot p32-book-chrome 1
 ui '^Aa\||\|Reading settings$|\|Text and page'; shot p33-book-panel; up; shot p34-book-panel-more 1
 prefs fwip_reader comic3d=false
