@@ -16,6 +16,11 @@ android {
         versionCode = (System.getenv("FWIP_VERSION_CODE") ?: "300").toInt()
         versionName = System.getenv("FWIP_VERSION_NAME") ?: "0.3.0"
 
+        // -Pfwip.side: a preview that installs beside the real Fwip, with its own library and name.
+        val side = project.hasProperty("fwip.side")
+        if (side) applicationIdSuffix = ".preview"
+        manifestPlaceholders["appLabel"] = if (side) "Fwip 2.0 teste" else "@string/app_name"
+
         ndk {
             // Phones and tablets; keeps the ML runtime from bloating the APK with emulator builds.
             // Screenshot runs on the x86_64 emulator pass -Pfwip.abis=x86_64.

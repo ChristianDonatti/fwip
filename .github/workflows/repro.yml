@@ -27,6 +27,10 @@ jobs:
           chmod +x gradlew
           # The update check starts from an old build, so the test build on GitHub is newer.
           if echo "$MSG" | grep -q '\[updcheck\]'; then export FWIP_VERSION_CODE=5; fi
+          if echo "$MSG" | grep -q '\[side\]'; then
+            ./gradlew assembleDebug -Pfwip.abis=x86_64 -Pfwip.side --console=plain
+            cp app/build/outputs/apk/debug/app-debug.apk side.apk
+          fi
           ./gradlew assembleDebug -Pfwip.abis=x86_64 --console=plain
           # The emulator needs the memory more than Gradle's idle daemons do.
           ./gradlew --stop
