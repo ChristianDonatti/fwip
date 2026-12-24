@@ -36,6 +36,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -669,6 +671,9 @@ private fun BookReader(
         }
 
         // ---------- Controls ----------
+        // On e-ink a see-through bar leaves the text half grey behind it: solid there, with a line.
+        val eInk = io.github.christiandonatti.fwip.ui.EReader.active
+        val barColor = if (eInk) FwipColors.Panel else FwipColors.Panel.copy(alpha = 0.96f)
         AnimatedVisibility(
             visible = chrome && panel == null,
             enter = fadeIn() + slideInVertically { -it / 2 },
@@ -680,7 +685,8 @@ private fun BookReader(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(FwipColors.Panel.copy(alpha = 0.96f))
+                    .background(barColor)
+                    .then(if (eInk) Modifier.drawBehind { drawLine(Color.Black, Offset(0f, size.height), Offset(size.width, size.height), 1.5.dp.toPx()) } else Modifier)
                     .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -709,7 +715,7 @@ private fun BookReader(
                         CircleIconButton(Icons.Filled.MoreVert, str(R.string.more_options), { menu = true }, size = 44.dp)
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = FwipColors.PanelHigh) {
                             DropdownMenuItem(text = { Text(str(R.string.book_search)) }, leadingIcon = { Icon(Icons.Filled.Search, null) }, onClick = { menu = false; panel = BookPanel.Search })
-                            DropdownMenuItem(text = { Text(str(R.string.book_scene)) }, leadingIcon = { Text("3D", style = MaterialTheme.typography.labelMedium) }, onClick = { menu = false; panel = BookPanel.Scene })
+                            if (!eInk) DropdownMenuItem(text = { Text(str(R.string.book_scene)) }, leadingIcon = { Text("3D", style = MaterialTheme.typography.labelMedium) }, onClick = { menu = false; panel = BookPanel.Scene })
                             DropdownMenuItem(text = { Text(str(R.string.book_listen)) }, leadingIcon = { Text("♪") }, onClick = { menu = false; panel = BookPanel.Listen })
                             val config = androidx.compose.ui.platform.LocalConfiguration.current
                             val rotationLocked = light.rotation != io.github.christiandonatti.fwip.reader.ScreenRotation.Auto
@@ -728,7 +734,7 @@ private fun BookReader(
                 } else {
                     CircleIconButton(Icons.Filled.Search, str(R.string.book_search), { panel = BookPanel.Search }, size = 44.dp)
                     TextIconButton("Aa", str(R.string.book_text_settings)) { panel = BookPanel.Text }
-                    TextIconButton("3D", str(R.string.book_scene)) { panel = BookPanel.Scene }
+                    if (!eInk) TextIconButton("3D", str(R.string.book_scene)) { panel = BookPanel.Scene }
                     TextIconButton("♪", str(R.string.book_listen)) { panel = BookPanel.Listen }
                     io.github.christiandonatti.fwip.reader.RotationLockButton(light)
                     CircleIconButton(
@@ -752,7 +758,8 @@ private fun BookReader(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(FwipColors.Panel.copy(alpha = 0.96f))
+                    .background(barColor)
+                    .then(if (eInk) Modifier.drawBehind { drawLine(Color.Black, Offset(0f, 0f), Offset(size.width, 0f), 1.5.dp.toPx()) } else Modifier)
                     .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                     .padding(horizontal = 20.dp, vertical = 10.dp),
             ) {
@@ -917,6 +924,7 @@ private fun TextIconButton(text: String, description: String, onClick: () -> Uni
             .padding(0.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(FwipColors.Surface)
+            .border(1.dp, FwipColors.Stroke, RoundedCornerShape(22.dp))
             .semantics { contentDescription = description }
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = description, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),

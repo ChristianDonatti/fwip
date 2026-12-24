@@ -174,17 +174,19 @@ if part scroll; then
 screen 1080 2400 420
 prefs fwip_ereader mode=Off
 restart 16
+# With gesture navigation the launcher of the emulator takes touches from the lower third as "swipe
+# up to go home" (its area is measured for the real screen, not for this one). Buttons instead.
+timeout 20 adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton; sleep 6
+restart 16
 # Home and the Library scroll from wherever the finger starts.
 sw() { timeout 20 adb shell input swipe "$1" "$2" "$3" "$4" 700; sleep 0.5; }
 for tab in Home Library; do
   ui "^$tab\\|"
   for y in 1650 1750 1800 1900 2050; do
     sw 540 $y 540 $(( y - 1000 )); shot v-$tab-$y 1
-    timeout 20 adb shell dumpsys input | grep -A14 "RecentQueue" | cut -c1-260 > $OUT/v-$tab-$y.txt
     sw 900 700 900 1690; sw 900 700 900 1690; sleep 1
   done
 done
-timeout 20 adb shell dumpsys input | grep -B1 -A3 "name='\[Gesture" | cut -c1-700
 fi
 
 note done

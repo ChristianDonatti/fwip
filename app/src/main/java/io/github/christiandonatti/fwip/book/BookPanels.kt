@@ -155,9 +155,11 @@ fun BookTextSettings(settings: BookSettings, light: LightSettings, inReader: Boo
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // Themes: little pages in their colours.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().settingAnchor("bookTheme")) {
-            BookTheme.entries.forEach { t ->
+            // On e-ink every dark page is the same pure black: one is enough.
+            val eInk = io.github.christiandonatti.fwip.ui.EReader.active
+            BookTheme.entries.filter { !eInk || !it.dark || it == BookTheme.Black }.forEach { t ->
                 val (bg, fg) = pageColors(t, light.ink)
-                val on = t == settings.theme
+                val on = t == settings.theme || (eInk && t.dark && settings.theme.dark)
                 Column(
                     Modifier.weight(1f).clickable(role = Role.RadioButton) { settings.updateTheme(t) },
                     horizontalAlignment = Alignment.CenterHorizontally,
