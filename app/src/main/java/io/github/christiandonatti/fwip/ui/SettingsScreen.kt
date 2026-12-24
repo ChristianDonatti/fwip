@@ -74,6 +74,7 @@ import io.github.christiandonatti.fwip.reader.LightComfortSettings
 import io.github.christiandonatti.fwip.reader.LightSettings
 import io.github.christiandonatti.fwip.reader.LocalSettingHighlight
 import io.github.christiandonatti.fwip.reader.ReaderSettings
+import io.github.christiandonatti.fwip.reader.TurnStyle
 import io.github.christiandonatti.fwip.reader.Section
 import io.github.christiandonatti.fwip.reader.Toggle
 import io.github.christiandonatti.fwip.reader.WarmSchedule
@@ -229,7 +230,10 @@ private fun summary(group: SettingsGroup, state: LibraryState): String {
             EReader.active -> EReader.device?.let { str(R.string.ereader_summary_on_device, it) } ?: str(R.string.ereader_summary_on)
             else -> str(R.string.ereader_summary_off)
         }
-        SettingsGroup.Comics -> ReaderSettings.get(context).let { r -> r.turnStyle.label + " · " + r.pageFit.label }
+        SettingsGroup.Comics -> ReaderSettings.get(context).let { r ->
+            val turn = if (EReader.active && r.turnStyle != TurnStyle.Scroll) TurnStyle.Instant else r.turnStyle
+            turn.label + " · " + r.pageFit.label
+        }
         SettingsGroup.Books -> io.github.christiandonatti.fwip.book.BookSettings.get(context).let { b -> b.theme.label + " · ${(b.fontSize * 100).toInt()}%" }
         SettingsGroup.Sync -> if (state.sync.place != null) str(R.string.settings_sync_on) else str(R.string.settings_sync_off)
         SettingsGroup.Wifi -> str(R.string.settings_wifi_summary)

@@ -107,7 +107,11 @@ private fun timeLabel(context: android.content.Context, minute: Int): String {
 /** The settings a series can have of its own: turn, pages, fit, direction, margins. */
 @Composable
 internal fun PageSetupControls(setup: PageSetup, onChange: (PageSetup) -> Unit) {
-    Choice(str(R.string.page_turn), TurnStyle.entries, setup.turn, { it.label }, { onChange(setup.copy(turn = it)) }, key = "turn")
+    // On e-ink every turn is instant: paper and slide would be choices that change nothing.
+    val eink = io.github.christiandonatti.fwip.ui.EReader.active
+    val turns = if (eink) listOf(TurnStyle.Instant, TurnStyle.Scroll) else TurnStyle.entries
+    val turn = if (eink && setup.turn != TurnStyle.Scroll) TurnStyle.Instant else setup.turn
+    Choice(str(R.string.page_turn), turns, turn, { it.label }, { onChange(setup.copy(turn = it)) }, key = "turn")
     if (setup.turn != TurnStyle.Scroll) {
         Choice(str(R.string.pages_on_screen), SpreadMode.entries, setup.spread, { it.label }, { onChange(setup.copy(spread = it)) }, key = "spread")
     }

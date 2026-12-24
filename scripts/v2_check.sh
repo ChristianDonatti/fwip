@@ -139,9 +139,10 @@ fi
 if part reading; then
 screen 1080 2400 420
 restart 16
-shot p02-home-a 1; up; shot p02-home-b 1
-timeout 20 adb shell dumpsys input | grep -E "name=.*(fwip|[Tt]askbar|Launcher|Navigation|Gesture)|touchableRegion" | head -40
-timeout 20 adb shell input swipe 900 1500 900 500 700; shot p02-home-c 1
+# Home scrolls from wherever the finger starts.
+sw() { timeout 20 adb shell input swipe "$1" "$2" "$3" "$4" 700; sleep 0.5; }
+n=0; for from in "900 1500" "540 1800" "540 1500" "900 1800" "200 1700"; do n=$(( n + 1 )); set -- $from
+  sw $1 $2 $1 $(( $2 - 1000 )); shot p02-home-$n-$1-$2 1; sw 900 700 900 1700; sw 900 700 900 1700; sleep 1; done
 prefs fwip_reader turn2=Scroll; stopapp; openb Long_Strip_01.cbz 10; shot p24-webtoon 1
 timeout 20 adb shell "input tap 540 1200; input tap 540 1200"; sleep 1; shot p25-webtoon-zoom 1
 prefs fwip_reader comic3d=true
@@ -167,8 +168,9 @@ crashes eink
 openb PepperCarrot_03.cbz 12; tap 1010 724 2; shot e10-reader 1
 tap 536 724; shot e11-chrome 1
 ui '\|Reading settings$'; shot e12-panel
-back 1; back
+back 1; ui '\|Pages$'; shot e14-pages; back 1; back
 openb Dom_Casmurro.epub 16; tap 1010 724 2; shot e13-book 1
+tap 536 724; shot e15-book-chrome 1; ui '^Aa\||\|Text and page'; shot e16-book-panel
 crashes eink-reader
 fi
 note done

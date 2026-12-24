@@ -86,13 +86,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             FwipTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val readerOpen = state.readerComic != null
-                // Light library: the lights go down while the reader opens, and back up after.
-                LaunchedEffect(readerOpen) {
-                    androidx.compose.animation.core.animate(FwipColors.dim, if (readerOpen) 1f else 0f, animationSpec = tween(360)) { v, _ ->
+                // Light library: the lights go down while the reader opens, and back up after. On e-ink it
+                // all stays light: big dark bars are slow to draw there and leave traces on the page.
+                val lightsDown = readerOpen && !io.github.christiandonatti.fwip.ui.EReader.active
+                LaunchedEffect(lightsDown) {
+                    androidx.compose.animation.core.animate(FwipColors.dim, if (lightsDown) 1f else 0f, animationSpec = tween(360)) { v, _ ->
                         FwipColors.dim = v
                     }
                 }
-                val lightBars = FwipColors.chosen.light && !readerOpen
+                val lightBars = FwipColors.chosen.light && !lightsDown
                 val view = androidx.compose.ui.platform.LocalView.current
                 SideEffect {
                     val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)

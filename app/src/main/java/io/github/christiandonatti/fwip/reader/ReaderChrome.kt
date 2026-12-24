@@ -152,7 +152,7 @@ internal fun GuideBar(
             .fillMaxWidth()
             .height(64.dp)
             .clip(CircleShape)
-            .background(Color(0xE6121318))
+            .background(FwipColors.ReaderBar)
             .border(1.dp, FwipColors.Stroke, CircleShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -187,6 +187,8 @@ internal fun GuideBar(
 @Composable
 internal fun GuideSpotlight(target: androidx.compose.ui.geometry.Rect?, alpha: Float, panel: Boolean) {
     if (target == null || alpha <= 0f) return
+    // On e-ink the rest of the page goes white, like blank paper, instead of dark.
+    val veil = if (FwipColors.isLight) Color.White else Color(0xFF0B0C10)
     Canvas(Modifier.fillMaxSize()) {
         val pad = if (panel) 2.dp.toPx() else 10.dp.toPx()
         val r = target.inflate(pad)
@@ -200,7 +202,7 @@ internal fun GuideSpotlight(target: androidx.compose.ui.geometry.Rect?, alpha: F
         val mask = androidx.compose.ui.graphics.Path().apply {
             op(full, hole, androidx.compose.ui.graphics.PathOperation.Difference)
         }
-        drawPath(mask, Color(0xFF0B0C10).copy(alpha = (if (panel) 0.9f else 0.62f) * alpha))
+        drawPath(mask, veil.copy(alpha = (if (panel) 0.9f else 0.62f) * alpha))
         if (!panel) {
             drawRoundRect(
                 FwipColors.Amber.copy(alpha = 0.9f * alpha),
@@ -253,7 +255,7 @@ internal fun ReaderChrome(
                     .fillMaxWidth()
                     .height(60.dp)
                     .clip(CircleShape)
-                    .background(Color(0xE6121318))
+                    .background(FwipColors.ReaderBar)
                     .border(1.dp, FwipColors.Stroke, CircleShape)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -301,7 +303,7 @@ internal fun ReaderChrome(
                     .fillMaxWidth()
                     .height(if (film) 92.dp else 64.dp)
                     .clip(barShape)
-                    .background(Color(0xE6121318))
+                    .background(FwipColors.ReaderBar)
                     .border(1.dp, FwipColors.Stroke, barShape)
                     .padding(start = 8.dp, end = if (film) 16.dp else 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -428,7 +430,7 @@ private fun FilmScrubber(
                     .size(lensW, 74.dp)
                     .shadow(8.dp, RoundedCornerShape(7.dp))
                     .clip(RoundedCornerShape(7.dp))
-                    .background(Color(0xFF1E1F27))
+                    .background(FwipColors.PanelHigh)
                     .border(2.dp, FwipColors.Amber, RoundedCornerShape(7.dp)),
             ) {
                 thumb(toIndex(fraction), Modifier.fillMaxSize())
@@ -498,7 +500,7 @@ private fun PageScrubber(
                 .fillMaxWidth()
                 .height(4.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.16f))
+                .background(FwipColors.Text.copy(alpha = 0.16f))
         )
         Box(
             Modifier
@@ -581,7 +583,7 @@ internal fun TapZonePreview(zones: TapZones, rtl: Boolean) {
                     .background(
                         when (move) {
                             1 -> FwipColors.Amber.copy(alpha = 0.22f)
-                            -1 -> Color.White.copy(alpha = 0.08f)
+                            -1 -> FwipColors.Text.copy(alpha = 0.08f)
                             else -> Color.Transparent
                         }
                     ),
@@ -698,7 +700,7 @@ internal fun EndCard(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0C10).copy(alpha = veil))
+            .background((if (FwipColors.isLight) FwipColors.Ink else Color(0xFF0B0C10)).copy(alpha = veil))
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,

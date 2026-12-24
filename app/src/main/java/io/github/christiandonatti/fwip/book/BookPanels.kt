@@ -206,7 +206,11 @@ fun BookTextSettings(settings: BookSettings, light: LightSettings, inReader: Boo
         Section(str(R.string.book_layout))
         LevelSlider(str(R.string.book_line_height), (settings.lineHeight - 1f) / 1.2f, 0f..1f, { settings.updateLineHeight(1f + it * 1.2f) }, key = "bookLines", valueLabel = "%.1f".format(settings.lineHeight))
         LevelSlider(str(R.string.book_margins), (settings.margins - 0.4f) / 1.8f, 0f..1f, { settings.updateMargins(0.4f + it * 1.8f) }, valueLabel = "%.1f".format(settings.margins))
-        Choice(str(R.string.page_turn), BookTurn.entries, settings.turn, { it.label }, settings::updateTurn, key = "bookTurn")
+        // On e-ink every turn is instant: paper and slide would be choices that change nothing.
+        val eink = io.github.christiandonatti.fwip.ui.EReader.active
+        val turns = if (eink) listOf(BookTurn.Instant, BookTurn.Scroll) else BookTurn.entries
+        val turn = if (eink && settings.turn != BookTurn.Scroll) BookTurn.Instant else settings.turn
+        Choice(str(R.string.page_turn), turns, turn, { it.label }, settings::updateTurn, key = "bookTurn")
 
         if (inReader) {
             Section(str(R.string.section_light))
