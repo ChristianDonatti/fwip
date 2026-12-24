@@ -1,0 +1,434 @@
++ D=/data/user/0/io.github.christiandonatti.fwip/files/Baixadas
++ LOOK='welcomed=true comicTips=true bookTips=true seenVersion=i:999999'
++ adb install -r app/build/outputs/apk/debug/app-debug.apk
+Performing Streamed Install
+Success
++ still 0
++ timeout 20 adb shell settings put global animator_duration_scale 0
++ adb shell settings put system screen_off_timeout 1800000
++ adb shell svc power stayon true
++ adb shell settings put secure immersive_mode_confirmations confirmed
++ timeout 10 adb logcat -c -b crash
++ python3 -
+++ git log -1 --format=%B
+++ grep -o '\[parts:[a-z,]*\]'
+++ sed 's/.*://;s/]//'
++ PARTS=scroll
++ PARTS=scroll
++ part tablet
++ case ",$PARTS," in
++ return 1
++ part upright
++ case ",$PARTS," in
++ return 1
++ screen 1080 2400 420
++ W=1080
++ H=2400
++ adb shell wm size 1080x2400
++ adb shell wm density 420
++ sleep 3
++ adb shell pm clear io.github.christiandonatti.fwip
+Success
++ adb shell 'run-as io.github.christiandonatti.fwip mkdir -p files/Baixadas shared_prefs'
++ for k in 1 2 3
++ prefs fwip_ui welcomed=true comicTips=true bookTips=true seenVersion=i:999999
++ f=fwip_ui
++ shift
++ python3 scripts/look_prefs.py welcomed=true comicTips=true bookTips=true seenVersion=i:999999
++ put /tmp/p.xml shared_prefs/fwip_ui.xml
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > shared_prefs/fwip_ui.xml'\'''
++ adb shell 'run-as io.github.christiandonatti.fwip cat shared_prefs/fwip_ui.xml'
++ grep -q welcomed
+cat: shared_prefs/fwip_ui.xml: No such file or directory
++ for k in 1 2 3
++ prefs fwip_ui welcomed=true comicTips=true bookTips=true seenVersion=i:999999
++ f=fwip_ui
++ shift
++ python3 scripts/look_prefs.py welcomed=true comicTips=true bookTips=true seenVersion=i:999999
++ put /tmp/p.xml shared_prefs/fwip_ui.xml
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > shared_prefs/fwip_ui.xml'\'''
++ adb shell 'run-as io.github.christiandonatti.fwip cat shared_prefs/fwip_ui.xml'
++ grep -q welcomed
++ break
++ prefs fwip_books ambientSound=false
++ f=fwip_books
++ shift
++ python3 scripts/look_prefs.py ambientSound=false
++ put /tmp/p.xml shared_prefs/fwip_books.xml
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > shared_prefs/fwip_books.xml'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_01.cbz ']'
+++ basename comics/PepperCarrot_01.cbz
++ put comics/PepperCarrot_01.cbz files/Baixadas/PepperCarrot_01.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_01.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_02.cbz ']'
+++ basename comics/PepperCarrot_02.cbz
++ put comics/PepperCarrot_02.cbz files/Baixadas/PepperCarrot_02.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_02.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_03.cbz ']'
+++ basename comics/PepperCarrot_03.cbz
++ put comics/PepperCarrot_03.cbz files/Baixadas/PepperCarrot_03.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_03.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_04.cbz ']'
+++ basename comics/PepperCarrot_04.cbz
++ put comics/PepperCarrot_04.cbz files/Baixadas/PepperCarrot_04.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_04.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_05.cbz ']'
+++ basename comics/PepperCarrot_05.cbz
++ put comics/PepperCarrot_05.cbz files/Baixadas/PepperCarrot_05.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_05.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_06.cbz ']'
+++ basename comics/PepperCarrot_06.cbz
++ put comics/PepperCarrot_06.cbz files/Baixadas/PepperCarrot_06.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_06.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_07.cbz ']'
+++ basename comics/PepperCarrot_07.cbz
++ put comics/PepperCarrot_07.cbz files/Baixadas/PepperCarrot_07.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_07.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f comics/PepperCarrot_08.cbz ']'
+++ basename comics/PepperCarrot_08.cbz
++ put comics/PepperCarrot_08.cbz files/Baixadas/PepperCarrot_08.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/PepperCarrot_08.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f 'comics/Repro Double.cbz' ']'
+++ basename 'comics/Repro Double.cbz'
++ put 'comics/Repro Double.cbz' 'files/Baixadas/Repro Double.cbz'
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/Repro Double.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f /tmp/Long_Strip_01.cbz ']'
+++ basename /tmp/Long_Strip_01.cbz
++ put /tmp/Long_Strip_01.cbz files/Baixadas/Long_Strip_01.cbz
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/Long_Strip_01.cbz'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f books/Quiet_Street_1.epub ']'
+++ basename books/Quiet_Street_1.epub
++ put books/Quiet_Street_1.epub files/Baixadas/Quiet_Street_1.epub
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/Quiet_Street_1.epub'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f books/Quiet_Street_2.epub ']'
+++ basename books/Quiet_Street_2.epub
++ put books/Quiet_Street_2.epub files/Baixadas/Quiet_Street_2.epub
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/Quiet_Street_2.epub'\'''
++ for f in comics/*.cbz /tmp/Long_Strip_01.cbz books/Quiet_Street_1.epub books/Quiet_Street_2.epub books/Dom_Casmurro.epub
++ '[' -f books/Dom_Casmurro.epub ']'
+++ basename books/Dom_Casmurro.epub
++ put books/Dom_Casmurro.epub files/Baixadas/Dom_Casmurro.epub
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > files/Baixadas/Dom_Casmurro.epub'\'''
++ restart 35
++ stopapp
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ sleep 1
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 35
++ openb PepperCarrot_01.cbz
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity -a io.github.christiandonatti.fwip.OPEN_COMIC --es comic file:///data/user/0/io.github.christiandonatti.fwip/files/Baixadas/PepperCarrot_01.cbz
+Starting: Intent { act=io.github.christiandonatti.fwip.OPEN_COMIC cmp=io.github.christiandonatti.fwip/.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 9
+++ seq 1 10
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ for k in $(seq 1 10)
++ tap 1000 1200 1
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1
++ shot t00-end-card 2
++ sleep 2
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/t00-end-card.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 82.9 MB/s (567639 bytes in 0.007s)
++ back
++ timeout 20 adb shell input keyevent KEYCODE_BACK
++ sleep 2
++ back
++ timeout 20 adb shell input keyevent KEYCODE_BACK
++ sleep 2
++ openb PepperCarrot_02.cbz
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity -a io.github.christiandonatti.fwip.OPEN_COMIC --es comic file:///data/user/0/io.github.christiandonatti.fwip/files/Baixadas/PepperCarrot_02.cbz
+Starting: Intent { act=io.github.christiandonatti.fwip.OPEN_COMIC cmp=io.github.christiandonatti.fwip/.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 9
++ tap 1000 1200
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1.5
++ tap 1000 1200
++ timeout 20 adb shell input tap 1000 1200
++ sleep 1.5
++ back
++ timeout 20 adb shell input keyevent KEYCODE_BACK
++ sleep 2
++ part tablet
++ case ",$PARTS," in
++ return 1
++ part upright
++ case ",$PARTS," in
++ return 1
++ part phone
++ case ",$PARTS," in
++ return 1
++ part reading
++ case ",$PARTS," in
++ return 1
++ part eink
++ case ",$PARTS," in
++ return 1
++ part scroll
++ case ",$PARTS," in
++ return 0
++ screen 1080 2400 420
++ W=1080
++ H=2400
++ adb shell wm size 1080x2400
++ adb shell wm density 420
++ sleep 3
++ prefs fwip_ereader mode=Off
++ f=fwip_ereader
++ shift
++ python3 scripts/look_prefs.py mode=Off
++ put /tmp/p.xml shared_prefs/fwip_ereader.xml
++ timeout 20 adb exec-in 'run-as io.github.christiandonatti.fwip sh -c '\''cat > shared_prefs/fwip_ereader.xml'\'''
++ restart 16
++ stopapp
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ sleep 1
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 16
++ timeout 20 adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton
++ sleep 6
++ restart 16
++ stopapp
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ sleep 1
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 16
++ for y in 1750 1800 2050
++ restart 12
++ stopapp
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ sleep 1
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 12
++ sw 540 1750 540 750
++ timeout 20 adb shell input swipe 540 1750 540 750 700
++ sleep 0.5
++ shot v1-fresh-1750 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/v1-fresh-1750.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 125.7 MB/s (1314010 bytes in 0.010s)
++ for y in 1750 1800 2050
++ restart 12
++ stopapp
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ sleep 1
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 12
++ sw 540 1800 540 800
++ timeout 20 adb shell input swipe 540 1800 540 800 700
++ sleep 0.5
++ shot v1-fresh-1800 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/v1-fresh-1800.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 95.3 MB/s (1314151 bytes in 0.013s)
++ for y in 1750 1800 2050
++ restart 12
++ stopapp
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ sleep 1
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 12
++ sw 540 2050 540 1050
++ timeout 20 adb shell input swipe 540 2050 540 1050 700
++ sleep 0.5
++ shot v1-fresh-2050 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/v1-fresh-2050.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 127.1 MB/s (1314274 bytes in 0.010s)
++ restart 12
++ stopapp
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ sleep 1
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 12
++ sw 540 1650 540 650
++ timeout 20 adb shell input swipe 540 1650 540 650 700
++ sleep 0.5
++ sw 900 700 900 1690 8
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 8
++ shot v2-top 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/v2-top.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 141.5 MB/s (1314274 bytes in 0.009s)
++ sw 540 1750 540 750
++ timeout 20 adb shell input swipe 540 1750 540 750 700
++ sleep 0.5
++ shot v2-one-reset 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/v2-one-reset.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 103.8 MB/s (1314274 bytes in 0.012s)
++ sw 900 700 900 1690
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 0.5
++ sw 900 700 900 1690 10
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 10
++ shot v3-top 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/v3-top.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 122.7 MB/s (1313792 bytes in 0.010s)
++ sw 540 1750 540 750
++ timeout 20 adb shell input swipe 540 1750 540 750 700
++ sleep 0.5
++ shot v3-two-resets-wait 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/v3-two-resets-wait.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 121.4 MB/s (1313792 bytes in 0.010s)
++ restart 12
++ stopapp
++ timeout 20 adb shell am force-stop io.github.christiandonatti.fwip
++ sleep 1
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip/.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip/.MainActivity }
++ sleep 12
++ rec=5259
++ sleep 2
++ timeout 60 adb shell screenrecord --time-limit 32 --size 540x1200 /sdcard/v.mp4
++ for y in 1650 1750 1800 1900 2050
++ sw 540 1650 540 650 1.5
++ timeout 20 adb shell input swipe 540 1650 540 650 700
++ sleep 1.5
++ sw 900 700 900 1690
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 0.5
++ sw 900 700 900 1690 1.5
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 1.5
++ for y in 1650 1750 1800 1900 2050
++ sw 540 1750 540 750 1.5
++ timeout 20 adb shell input swipe 540 1750 540 750 700
++ sleep 1.5
++ sw 900 700 900 1690
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 0.5
++ sw 900 700 900 1690 1.5
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 1.5
++ for y in 1650 1750 1800 1900 2050
++ sw 540 1800 540 800 1.5
++ timeout 20 adb shell input swipe 540 1800 540 800 700
++ sleep 1.5
++ sw 900 700 900 1690
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 0.5
++ sw 900 700 900 1690 1.5
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 1.5
++ for y in 1650 1750 1800 1900 2050
++ sw 540 1900 540 900 1.5
++ timeout 20 adb shell input swipe 540 1900 540 900 700
++ sleep 1.5
++ sw 900 700 900 1690
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 0.5
++ sw 900 700 900 1690 1.5
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 1.5
++ for y in 1650 1750 1800 1900 2050
++ sw 540 2050 540 1050 1.5
++ timeout 20 adb shell input swipe 540 2050 540 1050 700
++ sleep 1.5
++ sw 900 700 900 1690
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 0.5
++ sw 900 700 900 1690 1.5
++ timeout 20 adb shell input swipe 900 700 900 1690 700
++ sleep 1.5
++ wait 5259
++ timeout 60 adb pull /sdcard/v.mp4 repro/v.mp4
+/sdcard/v.mp4: 1 file pulled, 0 skipped. 137.4 MB/s (2941308 bytes in 0.020s)
++ '[' -f side.apk ']'
++ P=io.github.christiandonatti.fwip.preview
++ adb install -r side.apk
+Performing Streamed Install
+Success
++ adb shell 'run-as io.github.christiandonatti.fwip.preview mkdir -p files/Baixadas shared_prefs'
++ adb exec-in 'run-as io.github.christiandonatti.fwip.preview sh -c '\''cat > files/Baixadas/PepperCarrot_03.cbz'\'''
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip.preview/io.github.christiandonatti.fwip.MainActivity
+Starting: Intent { cmp=io.github.christiandonatti.fwip.preview/io.github.christiandonatti.fwip.MainActivity }
++ sleep 15
++ shot s1-side 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/s1-side.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 122.2 MB/s (1088662 bytes in 0.008s)
++ timeout 20 adb shell am start -n io.github.christiandonatti.fwip.preview/io.github.christiandonatti.fwip.MainActivity -a io.github.christiandonatti.fwip.OPEN_COMIC --es comic file:///data/user/0/io.github.christiandonatti.fwip.preview/files/Baixadas/PepperCarrot_03.cbz
+Starting: Intent { act=io.github.christiandonatti.fwip.OPEN_COMIC cmp=io.github.christiandonatti.fwip.preview/io.github.christiandonatti.fwip.MainActivity (has extras) }
+Warning: Activity not started, intent has been delivered to currently running top-most instance.
++ sleep 10
++ shot s2-side-reader 1
++ sleep 1
++ timeout 40 adb shell screencap -p /sdcard/shot.png
++ timeout 40 adb pull /sdcard/shot.png repro/s2-side-reader.png
+/sdcard/shot.png: 1 file pulled, 0 skipped. 182.6 MB/s (1187584 bytes in 0.006s)
++ crashes side
++ timeout 20 adb logcat -d -b crash
++ '[' -s /tmp/crash.txt ']'
++ timeout 10 adb logcat -c -b crash
++ note done
++ echo ::notice::done
+::notice::done
