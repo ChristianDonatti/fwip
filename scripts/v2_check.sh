@@ -29,9 +29,10 @@ crashes() {
 }
 LOOK="welcomed=true comicTips=true bookTips=true seenVersion=i:999999"
 
-# The places stand still here: the emulator's software graphics give up under constant motion.
+# Nothing moves here: the emulator's software graphics give up after many paper turns.
 still() { timeout 20 adb shell settings put global animator_duration_scale "$1"; }
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+still 0
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -101,18 +102,14 @@ stopapp; prefs fwip_reader fit=Width; openb PepperCarrot_03.cbz; shot t26-fill 1
 crashes reader
 # Places.
 prefs fwip_reader comic3d=true
-still 0
 for sc in Fireplace Beach Mountain Night; do stopapp; prefs fwip_books scene=$sc ambientSound=false; openb PepperCarrot_01.cbz 10; tap 1840 600 3; shot t30-place-$sc 1; done
-still 1
 crashes places
 
 fi
 
 if part upright; then
 screen 1200 1920 240
-still 0
 for sc in Desk Library Fireplace Mountain Park Rain Beach Night; do stopapp; prefs fwip_books scene=$sc ambientSound=false book3d=true; openb PepperCarrot_01.cbz 10; tap 1140 960 3; shot u01-place-$sc 1; done
-still 1
 prefs fwip_reader comic3d=false
 restart 14; shot u02-home 2; ui '^Library\|'; shot u03-library
 crashes upright
@@ -148,10 +145,8 @@ timeout 20 adb shell input swipe 900 1500 900 500 700; shot p02-home-c 1
 prefs fwip_reader turn2=Scroll; stopapp; openb Long_Strip_01.cbz 10; shot p24-webtoon 1
 timeout 20 adb shell "input tap 540 1200; input tap 540 1200"; sleep 1; shot p25-webtoon-zoom 1
 prefs fwip_reader comic3d=true
-still 0
 for sc in Library Fireplace Rain Beach; do stopapp; prefs fwip_books scene=$sc ambientSound=false book3d=true; openb PepperCarrot_01.cbz 10; tap 1000 1200 3; shot p30-place-$sc 1; done
 stopapp; openb Dom_Casmurro.epub 18; tap 1000 1200 3; shot p31-book3d 1
-still 1
 prefs fwip_books ambientSound=false; stopapp; openb Dom_Casmurro.epub 16; tap 540 1200; shot p32-book-chrome 1
 ui '^Aa\||\|Reading settings$|\|Text and page'; shot p33-book-panel; up; shot p34-book-panel-more 1
 prefs fwip_reader comic3d=false
