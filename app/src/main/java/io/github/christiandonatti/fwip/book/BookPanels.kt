@@ -92,41 +92,9 @@ import org.readium.r2.shared.publication.services.search.search
 
 enum class BookPanel { Text, Contents, Search, Listen, Scene }
 
-/** A sheet at the bottom of the reader (beside it on a wide tablet), with a veil behind. */
 @Composable
-private fun Sheet(title: String, onDismiss: () -> Unit, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.35f))
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss)
-            .imePadding(),
-        contentAlignment = Alignment.BottomCenter,
-    ) {
-        BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            val maxH = maxHeight * 0.82f
-            Column(
-                Modifier
-                    .widthIn(max = 680.dp)
-                    .fillMaxWidth()
-                    .heightIn(max = maxH)
-                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(FwipColors.Panel)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { }
-                    .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
-                    .padding(top = 8.dp),
-            ) {
-                Box(Modifier.align(Alignment.CenterHorizontally).width(40.dp).height(4.dp).clip(CircleShape).background(FwipColors.Stroke))
-                Row(Modifier.padding(start = 22.dp, end = 14.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-                    actions()
-                    CircleIconButton(Icons.Filled.Close, str(R.string.close), onDismiss, size = 40.dp)
-                }
-                content()
-            }
-        }
-    }
-}
+private fun Sheet(title: String, onDismiss: () -> Unit, seeThrough: Boolean = false, actions: @Composable () -> Unit = {}, content: @Composable () -> Unit) =
+    io.github.christiandonatti.fwip.ui.ReaderSheet(title, onDismiss, seeThrough, actions, content)
 
 @Composable
 internal fun BookPanelHost(
@@ -148,11 +116,11 @@ internal fun BookPanelHost(
     onEditHighlight: (BookHighlight) -> Unit,
 ) {
     when (panel) {
-        BookPanel.Text -> Sheet(str(R.string.book_text_settings), onDismiss) { TextPanel(settings, light) }
+        BookPanel.Text -> Sheet(str(R.string.book_text_settings), onDismiss, seeThrough = true) { TextPanel(settings, light) }
         BookPanel.Contents -> ContentsPanel(book, title, author, notes, notesVersion, onNotesChanged, locator, onDismiss, onGo, onGoLink, onEditHighlight)
         BookPanel.Search -> Sheet(str(R.string.book_search), onDismiss) { SearchPanel(book, onGo) }
         BookPanel.Listen -> Sheet(str(R.string.book_listen), onDismiss) { ListenPanel(book, locator, speaker, settings, language) }
-        BookPanel.Scene -> Sheet(str(R.string.book_scene), onDismiss) {
+        BookPanel.Scene -> Sheet(str(R.string.book_scene), onDismiss, seeThrough = true) {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 22.dp, end = 22.dp, bottom = 24.dp)) { BookSceneSettings(settings) }
         }
     }
@@ -187,9 +155,11 @@ fun BookTextSettings(settings: BookSettings, light: LightSettings, inReader: Boo
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // Themes: little pages in their colours.
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().settingAnchor("bookTheme")) {
-            BookTheme.entries.forEach { t ->
+            // On e-ink every dark page is the same pure black: one is enough.
+            val eInk = io.github.christiandonatti.fwip.ui.EReader.active
+            BookTheme.entries.filter { !eInk || !it.dark || it == BookTheme.Black }.forEach { t ->
                 val (bg, fg) = pageColors(t, light.ink)
-                val on = t == settings.theme
+                val on = t == settings.theme || (eInk && t.dark && settings.theme.dark)
                 Column(
                     Modifier.weight(1f).clickable(role = Role.RadioButton) { settings.updateTheme(t) },
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -238,19 +208,23 @@ fun BookTextSettings(settings: BookSettings, light: LightSettings, inReader: Boo
         Section(str(R.string.book_layout))
         LevelSlider(str(R.string.book_line_height), (settings.lineHeight - 1f) / 1.2f, 0f..1f, { settings.updateLineHeight(1f + it * 1.2f) }, key = "bookLines", valueLabel = "%.1f".format(settings.lineHeight))
         LevelSlider(str(R.string.book_margins), (settings.margins - 0.4f) / 1.8f, 0f..1f, { settings.updateMargins(0.4f + it * 1.8f) }, valueLabel = "%.1f".format(settings.margins))
-        Toggle(str(R.string.book_justify), str(R.string.book_justify_hint), settings.justify, settings::updateJustify, key = "bookJustify")
-        Toggle(str(R.string.book_hyphens), str(R.string.book_hyphens_hint), settings.hyphens, settings::updateHyphens, key = "bookHyphens")
-        Toggle(str(R.string.book_bold), str(R.string.book_bold_hint), settings.bold, settings::updateBold, key = "bookBold")
-        Toggle(str(R.string.book_publisher), str(R.string.book_publisher_hint), settings.publisherStyles, settings::updatePublisherStyles, key = "bookPublisher")
-        Choice(str(R.string.book_columns), BookColumns.entries, settings.columns, { it.label }, settings::updateColumns, key = "bookColumns", hint = str(R.string.book_columns_hint))
-        Choice(str(R.string.page_turn), BookTurn.entries, settings.turn, { it.label }, settings::updateTurn, key = "bookTurn")
-        Choice(str(R.string.book_progress), BookProgress.entries, settings.progress, { it.label }, settings::updateProgress, key = "bookProgress", hint = str(R.string.book_progress_hint))
+        // On e-ink every turn is instant: paper and slide would be choices that change nothing.
+        val eink = io.github.christiandonatti.fwip.ui.EReader.active
+        val turns = if (eink) listOf(BookTurn.Instant, BookTurn.Scroll) else BookTurn.entries
+        val turn = if (eink && settings.turn != BookTurn.Scroll) BookTurn.Instant else settings.turn
+        Choice(str(R.string.page_turn), turns, turn, { it.label }, settings::updateTurn, key = "bookTurn")
 
         if (inReader) {
             Section(str(R.string.section_light))
             io.github.christiandonatti.fwip.reader.LightLevelRow(light)
             LevelSlider(str(R.string.warm_light), light.warmth, 0f..1f, light::updateWarmth)
-            Choice(str(R.string.ink_look), InkLook.entries, light.ink, { it.label }, light::updateInk)
+        }
+        io.github.christiandonatti.fwip.ui.Advanced("bookJustify", "bookHyphens", "bookBold", "bookPublisher", "bookColumns") {
+            Toggle(str(R.string.book_justify), str(R.string.book_justify_hint), settings.justify, settings::updateJustify, key = "bookJustify")
+            Toggle(str(R.string.book_hyphens), str(R.string.book_hyphens_hint), settings.hyphens, settings::updateHyphens, key = "bookHyphens")
+            Toggle(str(R.string.book_bold), str(R.string.book_bold_hint), settings.bold, settings::updateBold, key = "bookBold")
+            Choice(str(R.string.book_columns), BookColumns.entries, settings.columns, { it.label }, settings::updateColumns, key = "bookColumns", hint = str(R.string.book_columns_hint))
+            Toggle(str(R.string.book_publisher), str(R.string.book_publisher_hint), settings.publisherStyles, settings::updatePublisherStyles, key = "bookPublisher")
         }
     }
 }
@@ -605,13 +579,6 @@ internal fun HighlightDialog(highlight: BookHighlight, onSave: (BookHighlight) -
 
 // ---------------------------------------------------------------- The 3D book and its place
 
-fun editionLabel(e: EditionChoice): String = when (e) {
-    EditionChoice.Auto -> str(R.string.edition_auto)
-    EditionChoice.Hardcover -> str(R.string.edition_hardcover)
-    EditionChoice.Paperback -> str(R.string.edition_paperback)
-    EditionChoice.Stapled -> str(R.string.edition_stapled)
-}
-
 /** The 3D book, where it lies, and the sound around it: in the reader and in Settings > Books. */
 @Composable
 fun BookSceneSettings(
@@ -621,11 +588,10 @@ fun BookSceneSettings(
     toggleTitle: String = str(R.string.scene_book3d),
     toggleHint: String = str(R.string.scene_book3d_hint),
     toggleKey: String = "book3d",
-    comic: Boolean = false,
 ) {
-    val context = LocalContext.current
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Toggle(toggleTitle, toggleHint, threeD, onThreeD, key = toggleKey)
+        if (!threeD && io.github.christiandonatti.fwip.reader.LocalSettingHighlight.current == null) return@Column
         Section(str(R.string.scene_place))
         FlowRow(
             Modifier.settingAnchor("scene"),
@@ -643,7 +609,6 @@ fun BookSceneSettings(
                 ) {
                     io.github.christiandonatti.fwip.book.scene.SceneThumb(
                         sc,
-                        photo = settings.isPhoto(sc) && io.github.christiandonatti.fwip.book.scene.scenePhotoExists(context, sc),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(84.dp)
@@ -654,31 +619,8 @@ fun BookSceneSettings(
                 }
             }
         }
-        val sc = settings.scene
-        if (sc.hasPhoto && io.github.christiandonatti.fwip.book.scene.scenePhotoExists(context, sc)) {
-            Choice(
-                str(R.string.scene_style, sc.label),
-                listOf(false, true),
-                settings.isPhoto(sc),
-                { if (it) str(R.string.scene_photo) else str(R.string.scene_drawn) },
-                { settings.updatePhoto(sc, it) },
-                key = "sceneStyle",
-            )
-        }
-        val edition = if (comic) settings.comicEdition else settings.bookEdition
-        Choice(
-            str(R.string.edition),
-            EditionChoice.entries.toList(),
-            edition,
-            { editionLabel(it) },
-            { if (comic) settings.updateComicEdition(it) else settings.updateBookEdition(it) },
-            key = if (comic) "comicEdition" else "bookEdition",
-        )
-        Toggle(str(R.string.scene_light), str(R.string.scene_light_hint), settings.sceneLight, { settings.updateSceneLight(it) }, key = "sceneLight")
         LevelSlider(str(R.string.scene_size), (settings.bookScale - 0.6f) / 0.36f, 0f..1f, { settings.updateBookScale(0.6f + it * 0.36f) }, key = "bookScale", valueLabel = "${(settings.bookScale * 100).toInt()}%")
         Toggle(str(R.string.scene_sound), str(R.string.scene_sound_hint), settings.ambientSound, { settings.updateAmbientSound(it) }, key = "ambientSound")
         if (settings.ambientSound) LevelSlider(str(R.string.scene_volume), settings.ambientVolume, 0f..1f, { settings.updateAmbientVolume(it) }, key = "ambientVolume")
-        Toggle(str(R.string.scene_motion), str(R.string.scene_motion_hint), settings.sceneMotion, { settings.updateSceneMotion(it) }, key = "sceneMotion")
-        Toggle(str(R.string.scene_parallax), str(R.string.scene_parallax_hint), settings.parallax, { settings.updateParallax(it) }, key = "parallax")
     }
 }

@@ -110,9 +110,6 @@ class LightSettings private constructor(context: Context) {
     private var inkChoice by mutableStateOf(enumPref("ink", InkLook.Off))
     /** The e-ink look; never on a real e-ink screen, which needs no imitation. */
     val ink: InkLook get() = if (io.github.christiandonatti.fwip.ui.EReader.active) InkLook.Off else inkChoice
-    /** The black-white blink of an e-ink screen at each page turn. */
-    var inkFlash by mutableStateOf(prefs.getBoolean("inkFlash", false))
-        private set
     var keepScreenOn by mutableStateOf(prefs.getBoolean("awake", true))
         private set
     var rotation by mutableStateOf(enumPref("rotation", ScreenRotation.Auto))
@@ -120,9 +117,8 @@ class LightSettings private constructor(context: Context) {
     /** Do Not Disturb while a comic or book is open. */
     var focus by mutableStateOf(prefs.getBoolean("focus", false))
         private set
-    var showClock by mutableStateOf(prefs.getBoolean("clock", false))
-        private set
-    var showBattery by mutableStateOf(prefs.getBoolean("battery", false))
+    /** The time and the battery, small, in the corner of the page. */
+    var showClock by mutableStateOf(prefs.getBoolean("clock", false) || prefs.getBoolean("battery", false))
         private set
 
     /** Where sunset and sunrise are worked out for; NaN until known. */
@@ -144,12 +140,10 @@ class LightSettings private constructor(context: Context) {
     fun updateWarmTo(value: Int) { warmTo = value.mod(1440); prefs.edit().putInt("warmTo", warmTo).apply() }
     fun updateAmbient(value: Boolean) { ambient = value; prefs.edit().putBoolean("ambient", value).apply() }
     fun updateInk(value: InkLook) { inkChoice = value; prefs.edit().putString("ink", value.name).apply() }
-    fun updateInkFlash(value: Boolean) { inkFlash = value; prefs.edit().putBoolean("inkFlash", value).apply() }
     fun updateKeepScreenOn(value: Boolean) { keepScreenOn = value; prefs.edit().putBoolean("awake", value).apply() }
     fun updateRotation(value: ScreenRotation) { rotation = value; prefs.edit().putString("rotation", value.name).apply() }
     fun updateFocus(value: Boolean) { focus = value; prefs.edit().putBoolean("focus", value).apply() }
-    fun updateShowClock(value: Boolean) { showClock = value; prefs.edit().putBoolean("clock", value).apply() }
-    fun updateShowBattery(value: Boolean) { showBattery = value; prefs.edit().putBoolean("battery", value).apply() }
+    fun updateShowClock(value: Boolean) { showClock = value; prefs.edit().putBoolean("clock", value).remove("battery").apply() }
 
     /** Remembers where the device is (roughly), for sunset and sunrise. Needs the location permission. */
     fun learnLocation(): Boolean {
@@ -186,15 +180,15 @@ class LightSettings private constructor(context: Context) {
 
     fun reset() {
         updateLevel(-1f); updateWarmth(0f); updateSchedule(WarmSchedule.Off); updateNightWarmth(0.6f)
-        updateWarmFrom(21 * 60); updateWarmTo(7 * 60); updateAmbient(false); updateInk(InkLook.Off); updateInkFlash(false)
-        updateKeepScreenOn(true); updateRotation(ScreenRotation.Auto); updateFocus(false); updateShowClock(false); updateShowBattery(false)
+        updateWarmFrom(21 * 60); updateWarmTo(7 * 60); updateAmbient(false); updateInk(InkLook.Off);
+        updateKeepScreenOn(true); updateRotation(ScreenRotation.Auto); updateFocus(false); updateShowClock(false)
     }
 
     fun toJson(): org.json.JSONObject = org.json.JSONObject()
         .put("light", level.toDouble()).put("warmth", warmth.toDouble()).put("warmSchedule", schedule.name)
         .put("nightWarmth", nightWarmth.toDouble()).put("warmFrom", warmFrom).put("warmTo", warmTo)
-        .put("ambient", ambient).put("ink", ink.name).put("inkFlash", inkFlash).put("awake", keepScreenOn)
-        .put("rotation", rotation.name).put("focus", focus).put("clock", showClock).put("battery", showBattery)
+        .put("ambient", ambient).put("ink", inkChoice.name).put("awake", keepScreenOn)
+        .put("rotation", rotation.name).put("focus", focus).put("clock", showClock)
 
     fun fromJson(o: org.json.JSONObject) {
         if (o.has("light")) updateLevel(o.getDouble("light").toFloat())
@@ -206,12 +200,10 @@ class LightSettings private constructor(context: Context) {
         if (o.has("warmTo")) updateWarmTo(o.getInt("warmTo"))
         if (o.has("ambient")) updateAmbient(o.getBoolean("ambient"))
         runCatching { updateInk(InkLook.valueOf(o.getString("ink"))) }
-        if (o.has("inkFlash")) updateInkFlash(o.getBoolean("inkFlash"))
         if (o.has("awake")) updateKeepScreenOn(o.getBoolean("awake"))
         runCatching { updateRotation(ScreenRotation.valueOf(o.getString("rotation"))) }
         if (o.has("focus")) updateFocus(o.getBoolean("focus"))
-        if (o.has("clock")) updateShowClock(o.getBoolean("clock"))
-        if (o.has("battery")) updateShowBattery(o.getBoolean("battery"))
+        if (o.has("clock") || o.has("battery")) updateShowClock(o.optBoolean("clock") || o.optBoolean("battery"))
     }
 
     companion object {
@@ -414,13 +406,24 @@ fun askFocusAccess(context: Context) {
  * page. [trigger] is anything that changes with the page.
  */
 @Composable
-fun InkFlash(trigger: Any?, enabled: Boolean) {
+fun InkFlash(trigger: Any?, enabled: Boolean, hard: Boolean = false) {
     val black = remember { Animatable(0f) }
     val white = remember { Animatable(0f) }
     var first by remember { mutableStateOf(true) }
     LaunchedEffect(trigger) {
         if (first) { first = false; return@LaunchedEffect }
         if (!enabled) return@LaunchedEffect
+        if (hard) {
+            // On a real e-ink screen: solid black, then solid white, each held long enough for
+            // the screen to draw it, and no fade (every grey step of a fade is a new smear).
+            black.snapTo(1f)
+            delay(150)
+            black.snapTo(0f)
+            white.snapTo(1f)
+            delay(150)
+            white.snapTo(0f)
+            return@LaunchedEffect
+        }
         black.snapTo(0.85f)
         delay(70)
         black.snapTo(0f)
@@ -430,19 +433,43 @@ fun InkFlash(trigger: Any?, enabled: Boolean) {
     if (black.value > 0f || white.value > 0f) {
         Canvas(Modifier.fillMaxSize()) {
             if (black.value > 0f) drawRect(Color.Black.copy(alpha = black.value))
-            if (white.value > 0f) drawRect(Color(0xFFF2F0EA).copy(alpha = white.value))
+            if (white.value > 0f) drawRect((if (hard) Color.White else Color(0xFFF2F0EA)).copy(alpha = white.value))
         }
     }
 }
 
+/**
+ * The readers' screen cleaning. On a real e-ink screen: a hard blink every few pages (as set in
+ * Settings > E-reader) and one when a menu or panel closes ([overlayOpen] goes back to false),
+ * since what was drawn over the page leaves its shadow. Other screens need none.
+ */
+@Composable
+fun ReaderFlash(position: Int, overlayOpen: Boolean) {
+    val ereader = io.github.christiandonatti.fwip.ui.EReader
+    if (!ereader.active) return
+    var closes by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    var wasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(overlayOpen) {
+        if (overlayOpen) wasOpen = true
+        else if (wasOpen) {
+            wasOpen = false
+            // A moment for the menu to be gone from the screen first.
+            if (ereader.flashOnClose) { delay(80); closes++ }
+        }
+    }
+    val every = ereader.flashEvery
+    InkFlash(Pair(if (every > 0) position / every else 0, closes), true, hard = true)
+}
+
 /** A small clock and battery level at the top of the page, like an e-reader's. */
 @Composable
-fun ReadingStatus(clock: Boolean, battery: Boolean, modifier: Modifier = Modifier) {
-    if (!clock && !battery) return
+fun ReadingStatus(shown: Boolean, modifier: Modifier = Modifier) {
+    if (!shown) return
+    val paper = io.github.christiandonatti.fwip.ui.EReader.active
     val context = LocalContext.current
     val minute = rememberMinute()
-    val percent by produceState<Int?>(null, battery, minute) {
-        value = if (!battery) null else runCatching {
+    val percent by produceState<Int?>(null, minute) {
+        value = runCatching {
             val i = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
             val l = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
             val s = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
@@ -450,15 +477,14 @@ fun ReadingStatus(clock: Boolean, battery: Boolean, modifier: Modifier = Modifie
         }.getOrNull()
     }
     val parts = buildList {
-        if (clock) add(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()))
+        add(android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date()))
         percent?.let { add("$it%") }
     }
-    if (parts.isEmpty()) return
     Box(modifier.fillMaxSize().padding(top = 6.dp), contentAlignment = Alignment.TopCenter) {
         Text(
             parts.joinToString("  ·  "),
-            style = MaterialTheme.typography.labelSmall.copy(shadow = Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 6f)),
-            color = Color.White.copy(alpha = 0.72f),
+            style = MaterialTheme.typography.labelSmall.copy(shadow = if (paper) null else Shadow(Color.Black.copy(alpha = 0.6f), blurRadius = 6f)),
+            color = if (paper) Color.Black else Color.White.copy(alpha = 0.72f),
         )
     }
 }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -97,15 +98,6 @@ internal fun loadPhoto(context: Context, scene: Scene, blur: Int): ImageBitmap? 
     bmp.asImageBitmap()
 }.getOrNull()
 
-/** Whether the app carries a photo for [scene] (the drawn one is used otherwise). */
-fun scenePhotoExists(context: Context, scene: Scene): Boolean {
-    val names = scenePhotos ?: runCatching { context.assets.list("scenes")?.toSet() }.getOrNull().orEmpty().also { scenePhotos = it }
-    return (scene.name.lowercase() + ".jpg") in names
-}
-
-/** The photos the app carries, listed once: asking the assets is slow and this is asked often. */
-@Volatile private var scenePhotos: Set<String>? = null
-
 /** How the tablet is tilted, smoothed, as an offset in -1..1 on each axis. */
 @Composable
 private fun rememberTilt(enabled: Boolean): () -> Offset {
@@ -137,44 +129,63 @@ private fun rememberTilt(enabled: Boolean): () -> Offset {
 }
 
 /**
- * The place behind the book: drawn, or a photo with the same moving touches. With [parallax]
- * it shifts a little against the tablet's tilt, so the book seems to float in front of it.
+ * The place behind the book: a surface seen from above, with light and small things moving
+ * over it. With [motion] it also shifts a little against the device's tilt, so the book seems
+ * to float in front of it. The scene's own colour fills in while the photo loads.
  */
 @Composable
-fun SceneBackground(scene: Scene, photo: Boolean, motion: Boolean, parallax: Boolean, modifier: Modifier = Modifier.fillMaxSize()) {
-    val painter = remember(scene) { painterFor(scene) }
+fun SceneBackground(scene: Scene, motion: Boolean, modifier: Modifier = Modifier.fillMaxSize()) {
     val clock = rememberSceneClock(motion)
-    // The photos are surfaces seen from above, right under the book: kept sharp.
-    val image = if (photo) rememberScenePhoto(scene, blur = 1) else null
-    val tilt = rememberTilt(parallax)
+    // Right under the book: kept sharp.
+    val image = rememberScenePhoto(scene, blur = 1)
+    val tilt = rememberTilt(motion)
     Canvas(
         modifier.graphicsLayer {
             val o = tilt()
             val shift = size.width * 0.018f
             translationX = -o.x * shift
             translationY = -o.y * shift
-            if (parallax) { scaleX = 1.05f; scaleY = 1.05f }
+            if (motion) { scaleX = 1.05f; scaleY = 1.05f }
         },
     ) {
         val t = clock()
-        if (image != null) {
-            drawCover(image)
+        turned(scene) {
+            if (image != null) drawCover(image) else drawRect(Color(scene.cover))
             topDownTouches(scene, t)
-        } else {
-            with(painter) { drawn(t) }
         }
+        fallingTouches(scene, t)
     }
 }
 
-/** A small preview of a scene for the picker: drawn still, or the photo. */
+/** A small still preview of a scene for the picker. */
 @Composable
-fun SceneThumb(scene: Scene, photo: Boolean, modifier: Modifier) {
-    val painter = remember(scene) { painterFor(scene) }
-    val image = if (photo) rememberScenePhoto(scene, blur = 8) else null
-    Canvas(modifier) {
-        if (image != null) {
-            drawCover(image)
-        } else with(painter) { drawn(12f) }
+fun SceneThumb(scene: Scene, modifier: Modifier) {
+    val image = rememberScenePhoto(scene, blur = 8)
+    Canvas(modifier) { turned(scene) { if (image != null) drawCover(image) else drawRect(Color(scene.cover)) } }
+}
+
+/**
+ * The photos are wide. On an upright screen, cutting out the middle would leave only a bare
+ * tabletop, so the whole place is turned a quarter instead, bringing its light to the top.
+ */
+private inline fun DrawScope.turned(scene: Scene, block: DrawScope.() -> Unit) {
+    val whole = size
+    if (whole.width >= whole.height) return block()
+    val canvas = drawContext.canvas
+    canvas.save()
+    if (scene.lightOnRight) {
+        canvas.translate(0f, whole.height)
+        canvas.rotate(-90f)
+    } else {
+        canvas.translate(whole.width, 0f)
+        canvas.rotate(90f)
+    }
+    drawContext.size = Size(whole.height, whole.width)
+    try {
+        block()
+    } finally {
+        drawContext.size = whole
+        canvas.restore()
     }
 }
 

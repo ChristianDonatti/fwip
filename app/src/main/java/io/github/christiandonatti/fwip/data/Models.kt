@@ -46,10 +46,33 @@ data class ReadingProgress(
     val page: Int,
     val pageCount: Int,
     val lastRead: Long,
+    /** Read to the end at least once. Stays when the comic is opened again, until marked unread. */
+    val finished: Boolean = atEnd(page, pageCount),
 ) {
     val started: Boolean get() = page > 0
-    val finished: Boolean get() = pageCount > 0 && page >= pageCount - 1
-    val fraction: Float get() = if (pageCount <= 1) 0f else page.toFloat() / (pageCount - 1)
+
+    /** Finished before, and now well into another read (a look at the first pages does not count). */
+    val rereading: Boolean get() = finished && page > 2 && !atEnd(page, pageCount)
+
+    /** Being read now: started and not finished, or read once and being read again. */
+    val inProgress: Boolean get() = (started && !finished) || rereading
+
+    /** Where to open: the page left at, or the start for a comic already read through. */
+    val resumePage: Int get() = if (finished && !rereading) 0 else page
+
+    val fraction: Float get() = when {
+        finished && !rereading -> 1f
+        pageCount <= 1 -> 0f
+        else -> page.toFloat() / (pageCount - 1)
+    }
+
+    /** After a turn to [toPage]: once finished, always finished. */
+    fun movedTo(toPage: Int, count: Int, at: Long): ReadingProgress =
+        ReadingProgress(toPage, count, at, finished = finished || atEnd(toPage, count))
+
+    companion object {
+        fun atEnd(page: Int, pageCount: Int) = pageCount > 0 && page >= pageCount - 1
+    }
 }
 
 data class LibraryItem(

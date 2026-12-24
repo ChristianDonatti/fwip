@@ -79,7 +79,7 @@ class WidgetLibrary(val state: LibraryState, private val repo: LibraryRepository
                 if (list.size < 2) continue
                 val last = list.maxOf { it.progress?.lastRead ?: 0L }
                 if (last == 0L) continue
-                val next = list.firstOrNull { it.progress?.started == true && it.progress.finished.not() }
+                val next = list.firstOrNull { it.progress?.inProgress == true }
                     ?: list.firstOrNull { it.progress?.finished != true }
                     ?: continue
                 out += last to next
@@ -147,7 +147,7 @@ data class CollectionProgress(val name: String, val read: Int, val total: Int, v
 fun WidgetLibrary.progressOf(collectionId: String): CollectionProgress? {
     val c = collection(collectionId) ?: return null
     val list = state.itemsOf(io.github.christiandonatti.fwip.data.Shelf.Custom(c.id, c.name))
-    val next = list.firstOrNull { it.progress?.started == true && it.progress.finished.not() }
+    val next = list.firstOrNull { it.progress?.inProgress == true }
         ?: list.firstOrNull { it.progress?.finished != true }
     return CollectionProgress(c.name, list.count { it.progress?.finished == true }, list.size, next)
 }

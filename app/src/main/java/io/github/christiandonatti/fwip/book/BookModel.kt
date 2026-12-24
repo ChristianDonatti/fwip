@@ -63,22 +63,13 @@ import kotlin.math.sin
 /** How a book is bound: hard boards, a soft cover, or a few sheets folded and stapled (a comic). */
 enum class Edition { Hardcover, Paperback, Stapled }
 
-/** The binding the reader asked for; [Auto] goes by the kind of book and how long it is. */
-enum class EditionChoice {
-    Auto, Hardcover, Paperback, Stapled;
-
-    fun resolve(comic: Boolean, pages: Int): Edition = when (this) {
-        Hardcover -> Edition.Hardcover
-        Paperback -> Edition.Paperback
-        Stapled -> Edition.Stapled
-        Auto -> when {
-            comic && pages <= 64 -> Edition.Stapled       // a single issue
-            comic && pages <= 240 -> Edition.Paperback    // a collected edition
-            comic -> Edition.Hardcover                    // an omnibus
-            pages <= 360 -> Edition.Paperback
-            else -> Edition.Hardcover
-        }
-    }
+/** The binding a book of this many pages would have in print. */
+fun editionOf(comic: Boolean, pages: Int): Edition = when {
+    comic && pages <= 64 -> Edition.Stapled       // a single issue
+    comic && pages <= 240 -> Edition.Paperback    // a collected edition
+    comic -> Edition.Hardcover                    // an omnibus
+    pages <= 360 -> Edition.Paperback
+    else -> Edition.Hardcover
 }
 
 /**
@@ -449,12 +440,19 @@ data class SceneLight(val color: Color, val strength: Float, val fromDegrees: Fl
         /** No colour, a lamp above and to the left: the book on its own. */
         val Neutral = SceneLight(Color.White, 0f, 125f)
 
-        fun of(scene: Scene): SceneLight = when (scene) {
+        /** The light of [scene]; [upright] when its photo is turned to fit a tall screen. */
+        fun of(scene: Scene, upright: Boolean): SceneLight {
+            val light = of(scene)
+            if (!upright) return light
+            return light.copy(fromDegrees = light.fromDegrees + if (scene.lightOnRight) 90f else -90f)
+        }
+
+        private fun of(scene: Scene): SceneLight = when (scene) {
             Scene.Desk -> SceneLight(Color(0xFFFFE0B5), 0.16f, 135f)
             Scene.Library -> SceneLight(Color(0xFFFFD7A3), 0.20f, 135f)
             Scene.Fireplace -> SceneLight(Color(0xFFFFAE72), 0.26f, 180f, flicker = true)
             Scene.Mountain -> SceneLight(Color(0xFFE3ECF7), 0.10f, 60f)
-            Scene.Park -> SceneLight(Color(0xFFF1F6D8), 0.10f, 100f)
+            Scene.Park -> SceneLight(Color(0xFFF1F6D8), 0.10f, 125f)
             Scene.Rain -> SceneLight(Color(0xFFC6D2E6), 0.22f, 180f)
             Scene.Beach -> SceneLight(Color(0xFFFFC789), 0.24f, 15f)
             Scene.Night -> SceneLight(Color(0xFFB6C2E8), 0.30f, 45f)

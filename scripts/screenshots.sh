@@ -26,7 +26,7 @@ done
 echo "::notice::in app storage: $(adb shell "run-as $APP ls files/Baixadas" | wc -l) comics"
 # The one-time reading hints would cover the reader in the pictures.
 adb shell "run-as $APP mkdir -p shared_prefs"
-python3 scripts/look_prefs.py comicTips=true bookTips=true > /tmp/ui.xml
+python3 scripts/look_prefs.py welcomed=true comicTips=true bookTips=true seenVersion=i:999999 > /tmp/ui.xml
 adb exec-in "run-as $APP sh -c 'cat > shared_prefs/fwip_ui.xml'" < /tmp/ui.xml
 adb shell settings put system screen_off_timeout 1800000
 adb shell settings put secure immersive_mode_confirmations confirmed
@@ -83,13 +83,13 @@ if [ -f books/Dom_Casmurro.epub ]; then
   fwd 3
   shot tablet-6-book 3
   adb shell am force-stop $APP
-  books book3d=true scene=Desk "photoScenes=set:Desk" edition=Hardcover ambientSound=false sceneMotion=false parallax=false bookScale=0.86
+  books book3d=true scene=Desk ambientSound=false bookScale=0.86
   openb Dom_Casmurro.epub 20
   fwd 4
   shot tablet-7-book3d 4
 fi
 adb shell am force-stop $APP
-books book3d=false scene=Fireplace "photoScenes=set:Fireplace" comicEdition=Auto ambientSound=false sceneMotion=false parallax=false bookScale=0.86
+books book3d=false scene=Fireplace ambientSound=false bookScale=0.86
 reader comic3d=true
 COMIC=$(ls comics | sed -n 3p)
 openb "$COMIC" 14

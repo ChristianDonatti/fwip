@@ -89,26 +89,9 @@ class BookSettings private constructor(context: Context) {
         private set
     var scene by mutableStateOf(enumPref("scene", io.github.christiandonatti.fwip.book.scene.Scene.Fireplace))
         private set
-    /** Scenes shown as photos; the others are drawn. Each scene remembers its own choice. */
-    var photoScenes by mutableStateOf(prefs.getStringSet("photoScenes", setOf("Mountain", "Park", "Beach", "Library"))!!.toSet())
-        private set
     var ambientSound by mutableStateOf(prefs.getBoolean("ambientSound", true))
         private set
     var ambientVolume by mutableFloatStateOf(prefs.getFloat("ambientVolume", 0.35f))
-        private set
-    /** The scene moves a little as the tablet tilts, so the book seems to float in front of it. */
-    var parallax by mutableStateOf(prefs.getBoolean("parallax", true))
-        private set
-    /** Fire, leaves, rain and the rest move; off keeps the scene still (and saves battery). */
-    var sceneMotion by mutableStateOf(prefs.getBoolean("sceneMotion", true))
-        private set
-    /** Hardcover, paperback or stapled, for books and for comics; Auto goes by length. */
-    var bookEdition by mutableStateOf(enumPref("edition", EditionChoice.Auto))
-        private set
-    var comicEdition by mutableStateOf(enumPref("comicEdition", EditionChoice.Auto))
-        private set
-    /** The colour of the place falls on the book (warm by the fire, blue by the rain). */
-    var sceneLight by mutableStateOf(prefs.getBoolean("sceneLight", true))
         private set
     var progress by mutableStateOf(enumPref("progress", BookProgress.ChapterTime))
         private set
@@ -134,25 +117,15 @@ class BookSettings private constructor(context: Context) {
     fun updateBook3d(v: Boolean) { book3d = v; prefs.edit().putBoolean("book3d", v).apply() }
     fun updateBookScale(v: Float) { bookScale = v.coerceIn(0.6f, 0.96f); prefs.edit().putFloat("bookScale", bookScale).apply() }
     fun updateScene(v: io.github.christiandonatti.fwip.book.scene.Scene) { scene = v; prefs.edit().putString("scene", v.name).apply() }
-    fun isPhoto(v: io.github.christiandonatti.fwip.book.scene.Scene): Boolean = v.name in photoScenes && v.hasPhoto
-    fun updatePhoto(v: io.github.christiandonatti.fwip.book.scene.Scene, photo: Boolean) {
-        photoScenes = if (photo) photoScenes + v.name else photoScenes - v.name
-        prefs.edit().putStringSet("photoScenes", photoScenes).apply()
-    }
     fun updateAmbientSound(v: Boolean) { ambientSound = v; prefs.edit().putBoolean("ambientSound", v).apply() }
     fun updateAmbientVolume(v: Float) { ambientVolume = v.coerceIn(0f, 1f); prefs.edit().putFloat("ambientVolume", ambientVolume).apply() }
-    fun updateParallax(v: Boolean) { parallax = v; prefs.edit().putBoolean("parallax", v).apply() }
-    fun updateSceneMotion(v: Boolean) { sceneMotion = v; prefs.edit().putBoolean("sceneMotion", v).apply() }
-    fun updateBookEdition(v: EditionChoice) { bookEdition = v; prefs.edit().putString("edition", v.name).apply() }
-    fun updateComicEdition(v: EditionChoice) { comicEdition = v; prefs.edit().putString("comicEdition", v.name).apply() }
-    fun updateSceneLight(v: Boolean) { sceneLight = v; prefs.edit().putBoolean("sceneLight", v).apply() }
 
     fun reset() {
         updateTheme(BookTheme.Paper); updateFont(BookFontKind.Literata); updateFontSize(1f); updateLineHeight(1.5f)
         updateMargins(1f); updateJustify(true); updateHyphens(true); updateBold(false); updatePublisherStyles(false)
         updateColumns(BookColumns.Auto); updateTurn(BookTurn.Paper); updateProgress(BookProgress.ChapterTime); updateTtsRate(1f)
         updateBook3d(false); updateBookScale(0.82f); updateScene(io.github.christiandonatti.fwip.book.scene.Scene.Fireplace)
-        updateAmbientSound(true); updateAmbientVolume(0.35f); updateParallax(true); updateSceneMotion(true)
+        updateAmbientSound(true); updateAmbientVolume(0.35f)
     }
 
     fun toJson(): org.json.JSONObject = org.json.JSONObject()
@@ -161,9 +134,7 @@ class BookSettings private constructor(context: Context) {
         .put("bold", bold).put("publisher", publisherStyles).put("columns", columns.name).put("turn", turn.name)
         .put("progress", progress.name).put("ttsRate", ttsRate.toDouble())
         .put("book3d", book3d).put("bookScale", bookScale.toDouble()).put("scene", scene.name)
-        .put("photoScenes", org.json.JSONArray(photoScenes.toList())).put("ambientSound", ambientSound)
-        .put("ambientVolume", ambientVolume.toDouble()).put("parallax", parallax).put("sceneMotion", sceneMotion)
-        .put("edition", bookEdition.name).put("comicEdition", comicEdition.name).put("sceneLight", sceneLight)
+        .put("ambientSound", ambientSound).put("ambientVolume", ambientVolume.toDouble())
 
     fun fromJson(o: org.json.JSONObject) {
         runCatching { updateTheme(BookTheme.valueOf(o.getString("theme"))) }
@@ -182,17 +153,8 @@ class BookSettings private constructor(context: Context) {
         if (o.has("book3d")) updateBook3d(o.getBoolean("book3d"))
         if (o.has("bookScale")) updateBookScale(o.getDouble("bookScale").toFloat())
         runCatching { updateScene(io.github.christiandonatti.fwip.book.scene.Scene.valueOf(o.getString("scene"))) }
-        o.optJSONArray("photoScenes")?.let { a ->
-            photoScenes = (0 until a.length()).map { a.getString(it) }.toSet()
-            prefs.edit().putStringSet("photoScenes", photoScenes).apply()
-        }
         if (o.has("ambientSound")) updateAmbientSound(o.getBoolean("ambientSound"))
         if (o.has("ambientVolume")) updateAmbientVolume(o.getDouble("ambientVolume").toFloat())
-        if (o.has("parallax")) updateParallax(o.getBoolean("parallax"))
-        if (o.has("sceneMotion")) updateSceneMotion(o.getBoolean("sceneMotion"))
-        runCatching { updateBookEdition(EditionChoice.valueOf(o.getString("edition"))) }
-        runCatching { updateComicEdition(EditionChoice.valueOf(o.getString("comicEdition"))) }
-        if (o.has("sceneLight")) updateSceneLight(o.getBoolean("sceneLight"))
     }
 
     companion object {

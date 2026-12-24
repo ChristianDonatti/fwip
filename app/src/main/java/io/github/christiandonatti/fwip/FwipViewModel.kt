@@ -98,7 +98,7 @@ data class LibraryState(
 ) {
     /** Started but not finished, most recent first. */
     val continueReading: List<LibraryItem>
-        get() = items.filter { it.progress?.started == true && it.progress.finished.not() }
+        get() = items.filter { it.progress?.inProgress == true }
             .sortedByDescending { it.progress?.lastRead ?: 0L }
 
     /**
@@ -378,8 +378,18 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
         closing?.let { deleteComics(listOf(it.id)) }
     }
 
-    /** The app went to the background: reading time stops counting. */
-    fun onPause() = stats.stop()
+    /**
+     * The app went to the background: reading time stops counting, what was read is on disk before
+     * anything else, and it goes to the other devices now, not some time later.
+     */
+    fun onPause() {
+        stats.stop()
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) { io.github.christiandonatti.fwip.data.SafeFile.flush() }
+        if (unsynced) scheduleSync(0)
+    }
+
+    /** Reading that no other device knows about yet. */
+    @Volatile private var unsynced = false
 
     // ---------- Sync & backup ----------
 
@@ -389,6 +399,7 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
     /** Syncs after [delayMs]; a newer call replaces a waiting one, so bursts of changes sync once. */
     fun scheduleSync(delayMs: Long = 6000) {
         if (sync.place == null) return
+        unsynced = true
         syncTimer?.cancel()
         syncTimer = viewModelScope.launch {
             kotlinx.coroutines.delay(delayMs)
@@ -405,9 +416,11 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
         if (sync.place == null) return
         viewModelScope.launch {
             syncLock.withLock {
+                unsynced = false
                 _state.update { it.copy(sync = it.sync.copy(busy = true, message = null, failed = false)) }
                 val comics = _state.value.items.map { it.comic }
                 val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { sync.syncNow(comics) } }
+                if (result.isFailure) unsynced = true
                 result.onSuccess { changed -> if (changed) { reloadReadingState(); refreshHomeScreen() } }
                 _state.update {
                     it.copy(
@@ -770,7 +783,7 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveProgress(comic: Comic, page: Int, pageCount: Int) {
         val before = repository.progressFor(comic.id)
-        val justFinished = pageCount > 0 && page >= pageCount - 1 && before?.finished != true
+        val justFinished = io.github.christiandonatti.fwip.data.ReadingProgress.atEnd(page, pageCount) && before?.finished != true
         stats.turned(comic.id, page, justFinished, book = comic.format.isBook)
         repository.setProgress(comic.id, page, pageCount)
         scheduleSync(8000)
@@ -1175,6 +1188,14 @@ class FwipViewModel(app: Application) : AndroidViewModel(app) {
             }
             refresh()
         }
+    }
+
+    /** "Start over": back to the first page, still counting as read if it was. */
+    fun restart(id: String) {
+        repository.restart(id)
+        refreshProgress()
+        scheduleSync()
+        refreshHomeScreen()
     }
 
     fun setRead(ids: List<String>, read: Boolean) {
