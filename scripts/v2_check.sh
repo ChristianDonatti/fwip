@@ -174,26 +174,10 @@ if part scroll; then
 screen 1080 2400 420
 prefs fwip_ereader mode=Off
 restart 16
-# The pulls to the top in between also refresh, which once left the list stuck for the next drags.
-# With gesture navigation the launcher of the emulator takes touches from the lower third as "swipe
-# up to go home" (its area is measured for the real screen, not for this one). Buttons instead.
-timeout 20 adb shell cmd overlay enable com.android.internal.systemui.navbar.threebutton; sleep 6
-restart 16
-# Home and the Library scroll from wherever the finger starts.
+# Pull down to refresh, then scroll at once: the list has to follow. (The tab bar floats at the
+# bottom and keeps its own touches, so the finger starts above it.)
 sw() { timeout 20 adb shell input swipe "$1" "$2" "$3" "$4" 700; sleep "${5:-0.5}"; }
-for y in 1750 1800 2050; do restart 12; sw 540 $y 540 $(( y - 1000 )); shot v1-fresh-$y 1; done
-restart 12; sw 540 1650 540 650; sw 900 700 900 1690 8; shot v2-top 1; sw 540 1750 540 750; shot v2-one-reset 1
-sw 900 700 900 1690; sw 900 700 900 1690 10; shot v3-top 1; sw 540 1750 540 750; shot v3-two-resets-wait 1
-restart 12
-timeout 60 adb shell screenrecord --time-limit 32 --size 540x1200 /sdcard/v.mp4 &
-rec=$!
-sleep 2
-for y in 1650 1750 1800 1900 2050; do
-  sw 540 $y 540 $(( y - 1000 )) 1.5
-  sw 900 700 900 1690; sw 900 700 900 1690 1.5
-done
-wait $rec
-timeout 60 adb pull /sdcard/v.mp4 $OUT/v.mp4
+sw 540 700 540 1500; sw 540 700 540 1500; sw 540 1500 540 600; shot v1-after-refresh 1
 fi
 
 # The preview build that installs beside the real app: it has to open and read on its own.
