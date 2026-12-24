@@ -55,7 +55,7 @@ z.close()
 PY
 
 # [parts:reading,eink] in the commit message walks only those screens.
-PARTS=$(git log -1 --format=%B | grep -o '\[parts:[a-z,]*\]' | sed 's/.*://;s/]//'); PARTS=${PARTS:-tablet,upright,phone,reading,eink}
+PARTS=$(git log -1 --format=%B | grep -o '\[parts:[a-z,]*\]' | sed 's/.*://;s/]//'); PARTS=${PARTS:-tablet,upright,phone,reading,eink,scroll}
 part() { case ",$PARTS," in *,$1,*) return 0;; esac; return 1; }
 # A phone from the start when no tablet is asked for: the tablet's taskbar can linger otherwise.
 if part tablet || part upright; then screen 1920 1200 240; else screen 1080 2400 420; fi
@@ -139,10 +139,6 @@ fi
 if part reading; then
 screen 1080 2400 420
 restart 16
-# Home scrolls from wherever the finger starts.
-sw() { timeout 20 adb shell input swipe "$1" "$2" "$3" "$4" 700; sleep 0.5; }
-n=0; for from in "900 1500" "540 1800" "540 1500" "900 1800" "200 1700"; do n=$(( n + 1 )); set -- $from
-  sw $1 $2 $1 $(( $2 - 1000 )); shot p02-home-$n-$1-$2 1; sw 900 700 900 1700; sw 900 700 900 1700; sleep 1; done
 prefs fwip_reader turn2=Scroll; stopapp; openb Long_Strip_01.cbz 10; shot p24-webtoon 1
 timeout 20 adb shell "input tap 540 1200; input tap 540 1200"; sleep 1; shot p25-webtoon-zoom 1
 prefs fwip_reader comic3d=true
@@ -173,4 +169,22 @@ openb Dom_Casmurro.epub 16; tap 1010 724 2; shot e13-book 1
 tap 536 724; shot e15-book-chrome 1; ui '^Aa\||\|Text and page'; shot e16-book-panel
 crashes eink-reader
 fi
+
+if part scroll; then
+screen 1080 2400 420
+prefs fwip_ereader mode=Off
+restart 16
+# Home and the Library scroll from wherever the finger starts.
+sw() { timeout 20 adb shell input swipe "$1" "$2" "$3" "$4" 700; sleep 0.5; }
+for tab in Home Library; do
+  ui "^$tab\\|"
+  for y in 1650 1750 1800 1900 2050; do
+    sw 540 $y 540 $(( y - 1000 )); shot v-$tab-$y 1
+    timeout 20 adb shell dumpsys input | grep -A14 "RecentQueue" | cut -c1-260 > $OUT/v-$tab-$y.txt
+    sw 900 700 900 1690; sw 900 700 900 1690; sleep 1
+  done
+done
+timeout 20 adb shell dumpsys input | grep -B1 -A3 "name='\[Gesture" | cut -c1-700
+fi
+
 note done
