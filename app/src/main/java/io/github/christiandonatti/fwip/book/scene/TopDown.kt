@@ -75,9 +75,8 @@ internal fun DrawScope.topDownTouches(scene: Scene, t: Float) {
         }
         Scene.Mountain -> driftingShade(t, 3, 31, small = false, alpha = 0.16f)
         Scene.Park -> {
-            // Leaves overhead stir, so the light through them shifts; one falls now and then.
+            // Leaves overhead stir, so the light through them shifts.
             driftingShade(t, 14, 41, small = true, alpha = 0.10f)
-            leaves(t, 3, 43, autumn = false)
         }
         Scene.Rain -> {
             rainShadows(t, 61)
@@ -96,5 +95,10 @@ internal fun DrawScope.topDownTouches(scene: Scene, t: Float) {
             fireflies(t, 81, 7, 0f)
         }
     }
+}
+
+/** What is the same whichever way the photo is turned: leaves fall down the screen, and the edges darken. */
+internal fun DrawScope.fallingTouches(scene: Scene, t: Float) {
+    if (scene == Scene.Park) leaves(t, 3, 43, autumn = false)
     vignette(0.42f)
 }

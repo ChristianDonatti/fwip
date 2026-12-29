@@ -76,7 +76,7 @@ fun List<LibraryItem>.sortedFor(order: SortOrder): List<LibraryItem> = when (ord
 }
 
 fun LibraryItem.matches(kind: SmartKind): Boolean = when (kind) {
-    SmartKind.Reading -> progress?.started == true && progress.finished.not()
+    SmartKind.Reading -> progress?.inProgress == true
     SmartKind.Unread -> progress?.started != true && progress?.finished != true
     SmartKind.Finished -> progress?.finished == true
     SmartKind.Recent -> true

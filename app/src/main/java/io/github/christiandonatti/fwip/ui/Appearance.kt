@@ -459,56 +459,6 @@ private fun BackdropThumb(b: Backdrop, modifier: Modifier) {
 
 @Composable
 private fun CoversTab(ui: UiSettings) {
-    Heading(str(R.string.corners_title), key = "look:Covers:corners")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        CoverCorners.entries.forEach { c ->
-            val on = ui.corners == c
-            Column(
-                Modifier
-                    .weight(1f)
-                    .choice(on)
-                    .clickable(role = Role.RadioButton) { ui.updateCorners(c) }
-                    .padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.size(56.dp, 84.dp).clip(RoundedCornerShape(12.dp * c.factor)).background(Color(0xFFD9643A)))
-                Text(c.label, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
-    Toggle(str(R.string.cover_shadow), str(R.string.cover_shadow_hint), ui.coverShadow, ui::updateCoverShadow)
-    Toggle(str(R.string.cover_titles), str(R.string.cover_titles_hint), ui.coverTitles, ui::updateCoverTitles)
-
-    Heading(str(R.string.progress_title), str(R.string.progress_hint), key = "look:Covers:progress")
-    OptionPills(ProgressStyle.entries, ui.progressStyle, { it.label }, ui::updateProgressStyle)
-    Heading(str(R.string.library_view_title), key = "look:Covers:list")
-    OptionPills(listOf(false, true), ui.libraryList, { if (it) str(R.string.view_list_name) else str(R.string.view_grid_name) }, ui::updateLibraryList)
-
-    Heading(str(R.string.read_mark_title), key = "look:Covers:readmark")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ReadMark.entries.forEach { m ->
-            val on = ui.readMark == m
-            Column(
-                Modifier
-                    .weight(1f)
-                    .choice(on)
-                    .clickable(role = Role.RadioButton) { ui.updateReadMark(m) }
-                    .padding(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                ReadMarkThumb(m)
-                Text(m.label, style = MaterialTheme.typography.labelLarge)
-            }
-        }
-    }
-
-    Heading(str(R.string.appearance_cover_size), str(R.string.appearance_pinch_hint), key = "look:Covers:size")
-    if (ui.coverScale !in 0.97f..1.03f) {
-        PillButton(str(R.string.appearance_cover_reset), { ui.scaleCovers(1f / ui.coverScale); ui.saveCoverScale() }, style = PillStyle.Ghost, height = 46.dp)
-    }
-
     Heading(str(R.string.carousel_title), key = "look:Covers:carousel")
     Toggle(str(R.string.carousel_show), str(R.string.carousel_show_hint), ui.showCarousel, ui::updateShowCarousel)
     Toggle(str(R.string.cover_animation), str(R.string.cover_animation_hint), ui.coverAnimation, ui::updateCoverAnimation, key = "look:Covers:animation")
@@ -532,27 +482,25 @@ private fun CoversTab(ui: UiSettings) {
             }
         }
     }
-}
-
-@Composable
-private fun ReadMarkThumb(m: ReadMark) {
-    Box(
-        Modifier
-            .size(56.dp, 84.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF2E6BB0))
-            .graphicsLayer { alpha = if (m == ReadMark.Faded) 0.4f else 1f }
-    ) {
-        when (m) {
-            ReadMark.Badge -> Box(
-                Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).clip(CircleShape).background(FwipColors.Amber),
-                contentAlignment = Alignment.Center,
-            ) { Icon(Icons.Filled.Check, null, tint = FwipColors.AmberInk, modifier = Modifier.size(12.dp)) }
-            ReadMark.Ribbon -> Box(
-                Modifier.align(Alignment.TopEnd).offset(x = 18.dp, y = 8.dp).rotate(45f).width(70.dp).background(FwipColors.Amber).padding(vertical = 1.dp),
-                contentAlignment = Alignment.Center,
-            ) { Text(str(R.string.read_ribbon), fontSize = 7.sp, color = FwipColors.AmberInk, maxLines = 1) }
-            ReadMark.Faded -> {}
+    Advanced("look:Covers:corners") {
+        Toggle(str(R.string.cover_titles), str(R.string.cover_titles_hint), ui.coverTitles, ui::updateCoverTitles)
+        Heading(str(R.string.corners_title), key = "look:Covers:corners")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CoverCorners.entries.forEach { c ->
+                val on = ui.corners == c
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .choice(on)
+                        .clickable(role = Role.RadioButton) { ui.updateCorners(c) }
+                        .padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Box(Modifier.size(56.dp, 84.dp).clip(RoundedCornerShape(12.dp * c.factor)).background(Color(0xFFD9643A)))
+                    Text(c.label, style = MaterialTheme.typography.labelLarge)
+                }
+            }
         }
     }
 }
@@ -595,14 +543,6 @@ private fun HomeTab(ui: UiSettings, state: LibraryState) {
     val tabs = listOf("Home" to str(R.string.tab_home), "Library" to str(R.string.tab_library), "Collections" to str(R.string.tab_collections), "Servers" to str(R.string.tab_servers))
         .filter { (k, _) -> (k != "Collections" || ui.showCollectionsTab) && (k != "Servers" || ui.showServersTab) }
     OptionPills(tabs.map { it.first }, ui.startTab, { k -> tabs.first { it.first == k }.second }, ui::updateStartTab)
-    Toggle(str(R.string.show_tab_collections), str(R.string.show_tab_hint), ui.showCollectionsTab, { on ->
-        ui.updateShowCollectionsTab(on)
-        if (!on && ui.startTab == "Collections") ui.updateStartTab("Home")
-    }, key = "look:Home:tabs")
-    Toggle(str(R.string.show_tab_servers), str(R.string.show_tab_servers_hint), ui.showServersTab, { on ->
-        ui.updateShowServersTab(on)
-        if (!on && ui.startTab == "Servers") ui.updateStartTab("Home")
-    })
     Heading(str(R.string.home_parts_title), str(R.string.home_parts_hint), key = "look:Home:sections")
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         ui.sections.forEachIndexed { i, s ->
@@ -641,6 +581,17 @@ private fun HomeTab(ui: UiSettings, state: LibraryState) {
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         PillButton(str(R.string.pin_collection), { picking = HomePart.Collection }, style = PillStyle.Ghost, height = 48.dp, modifier = Modifier.weight(1f))
         PillButton(str(R.string.pin_series), { picking = HomePart.Series }, style = PillStyle.Ghost, height = 48.dp, modifier = Modifier.weight(1f))
+    }
+
+    Advanced("look:Home:tabs") {
+        Toggle(str(R.string.show_tab_collections), str(R.string.show_tab_hint), ui.showCollectionsTab, { on ->
+            ui.updateShowCollectionsTab(on)
+            if (!on && ui.startTab == "Collections") ui.updateStartTab("Home")
+        }, key = "look:Home:tabs")
+        Toggle(str(R.string.show_tab_servers), str(R.string.show_tab_servers_hint), ui.showServersTab, { on ->
+            ui.updateShowServersTab(on)
+            if (!on && ui.startTab == "Servers") ui.updateStartTab("Home")
+        })
     }
 
     picking?.let { part ->

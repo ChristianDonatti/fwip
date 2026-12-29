@@ -46,7 +46,7 @@ adb shell "run-as $APP mkdir -p files/Baixadas shared_prefs"
 python3 scripts/look_prefs.py welcomed=true comicTips=true bookTips=true seenVersion=i:999999 > /tmp/ui.xml
 for k in 1 2 3; do put /tmp/ui.xml shared_prefs/fwip_ui.xml; adb shell "run-as $APP cat shared_prefs/fwip_ui.xml" | grep -q welcomed && break; done
 for f in books/Quiet_Street_1.epub books/Dom_Casmurro.epub comics/PepperCarrot_01.cbz; do [ -f "$f" ] && put "$f" "files/Baixadas/$(basename "$f")"; done
-books book3d=true scene=Fireplace ambientSound=false "photoScenes=set:Fireplace" sceneMotion=false parallax=false
+books book3d=true scene=Fireplace ambientSound=false
 timeout 10 adb logcat -c -b crash
 timeout 20 adb shell am start -n $APP/.MainActivity; sleep 30
 
@@ -63,7 +63,7 @@ crashes comic-flat
 stopapp
 # Everything the device says, live, so the last words before any trouble are kept.
 timeout 600 adb logcat -b main,system,crash,kernel -v threadtime > $OUT/live-logcat.txt 2>&1 &
-books scene=Library ambientSound=false "photoScenes=set:" sceneMotion=false parallax=false
+books scene=Library ambientSound=false
 python3 scripts/look_prefs.py comic3d=true > /tmp/reader.xml; put /tmp/reader.xml shared_prefs/fwip_reader.xml
 timeout 20 adb shell am start -n $APP/.MainActivity -a $APP.OPEN_COMIC --es comic "file://$D/PepperCarrot_01.cbz"
 for k in 1 2 3 4 5 6 7 8; do sleep 0.6; quick c01-cover-$k; done
@@ -77,13 +77,13 @@ tap $(( W / 2 )) $(( H / 2 ))
 shot c07-chrome 1
 crashes comic-turns
 stopapp
-books scene=Park ambientSound=false "photoScenes=set:Park"
+books scene=Park ambientSound=false
 openb PepperCarrot_01.cbz 10
 shot c08-comic-park-photo 1
 crashes comic-photo
 
 stopapp
-books book3d=true scene=Fireplace ambientSound=false "photoScenes=set:Fireplace" sceneMotion=false parallax=false
+books book3d=true scene=Fireplace ambientSound=false
 python3 scripts/look_prefs.py comic3d=false > /tmp/reader.xml; put /tmp/reader.xml shared_prefs/fwip_reader.xml
 timeout 20 adb shell am start -n $APP/.MainActivity; sleep 8
 
@@ -130,18 +130,18 @@ done
 # ---- Editions: paperback and hardcover books, a hardcover comic, and the comic closing at its end ----
 for ed in Paperback Hardcover; do
   stopapp
-  books book3d=true scene=Desk ambientSound=false "photoScenes=set:Desk" sceneMotion=false parallax=false edition=$ed
+  books book3d=true scene=Desk ambientSound=false edition=$ed
   openb $BOOK 16
   shot e-book-$ed 1
   crashes book-$ed
 done
 stopapp
-books scene=Rain ambientSound=false "photoScenes=set:Rain" sceneMotion=false parallax=false comicEdition=Hardcover
+books scene=Rain ambientSound=false comicEdition=Hardcover
 python3 scripts/look_prefs.py comic3d=true > /tmp/reader.xml; put /tmp/reader.xml shared_prefs/fwip_reader.xml
 openb PepperCarrot_01.cbz 12
 shot e-comic-hardcover 1
 stopapp
-books scene=Beach ambientSound=false "photoScenes=set:Beach" sceneMotion=false parallax=false comicEdition=Stapled
+books scene=Beach ambientSound=false comicEdition=Stapled
 openb PepperCarrot_01.cbz 12
 shot e-comic-stapled 1
 # Pages in pairs after the cover: that many taps reach the last spread, one more is the end.
@@ -165,7 +165,7 @@ crashes flat
 stopapp
 adb shell wm size 1080x2400
 adb shell wm density 420
-books book3d=true scene=Park ambientSound=false "photoScenes=set:Park"
+books book3d=true scene=Park ambientSound=false
 openb $BOOK 10
 shot f01-phone-3d 3
 shot f01b-phone-3d-later 10
@@ -177,7 +177,7 @@ tap 988 146; shot f05-phone-menu 1
 back 2
 crashes phone
 stopapp
-books scene=Night ambientSound=false "photoScenes=set:"
+books scene=Night ambientSound=false
 python3 scripts/look_prefs.py comic3d=true > /tmp/reader.xml; put /tmp/reader.xml shared_prefs/fwip_reader.xml
 openb PepperCarrot_01.cbz 10
 shot f06-phone-comic 1

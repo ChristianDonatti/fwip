@@ -41,6 +41,20 @@ fun EReaderSettings() {
                 str(R.string.ereader_start_panels), str(R.string.ereader_start_panels_hint),
                 EReader.startPanels, EReader::updateStartPanels, key = "ereaderPanels",
             )
+            Advanced("ereaderBoost", "ereaderSmooth", "ereaderFlashClose") {
+                if (EReader.pages == EReader.Pages.Auto || EReader.pages == EReader.Pages.Color) Choice(
+                    str(R.string.ereader_boost), EReader.Boost.entries, EReader.boost, { it.label },
+                    EReader::updateBoost, key = "ereaderBoost", hint = str(R.string.ereader_boost_hint),
+                )
+                if (EReader.pages == EReader.Pages.Auto || EReader.pages == EReader.Pages.Grey) io.github.christiandonatti.fwip.reader.Toggle(
+                    str(R.string.ereader_smooth), str(R.string.ereader_smooth_hint),
+                    EReader.smoothGreys, EReader::updateSmoothGreys, key = "ereaderSmooth",
+                )
+                io.github.christiandonatti.fwip.reader.Toggle(
+                    str(R.string.ereader_flash_close), str(R.string.ereader_flash_close_hint),
+                    EReader.flashOnClose, EReader::updateFlashOnClose, key = "ereaderFlashClose",
+                )
+            }
             Text(str(R.string.ereader_what), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
             Text(str(R.string.ereader_device_tip), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
         }

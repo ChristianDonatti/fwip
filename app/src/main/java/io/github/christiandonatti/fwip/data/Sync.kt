@@ -38,7 +38,7 @@ class SyncState(
 
     fun toJson(): JSONObject {
         val p = JSONObject()
-        progress.forEach { (k, v) -> p.put(k, JSONObject().put("page", v.page).put("count", v.pageCount).put("t", v.lastRead)) }
+        progress.forEach { (k, v) -> p.put(k, JSONObject().put("page", v.page).put("count", v.pageCount).put("t", v.lastRead).put("done", v.finished)) }
         val b = JSONObject()
         bookmarks.forEach { (k, v) -> b.put(k, JSONObject().put("pages", JSONArray(v.pages.sorted())).put("t", v.updated)) }
         val c = JSONArray()
@@ -62,7 +62,7 @@ class SyncState(
             o.optJSONObject("progress")?.let { p ->
                 p.keys().forEach { k ->
                     val e = p.getJSONObject(k)
-                    progress[k] = ReadingProgress(e.optInt("page"), e.optInt("count"), e.optLong("t"))
+                    progress[k] = LibraryRepository.progressFrom(e, "t")
                 }
             }
             val bookmarks = mutableMapOf<String, BookmarkStore.Entry>()
@@ -386,10 +386,10 @@ class SyncManager(private val context: Context, private val repo: LibraryReposit
             o.keys().asSequence().map { k -> o.getJSONObject(k).let { SyncDevice(it.optString("name"), it.optLong("t")) } }.toList()
         }.getOrDefault(emptyList())
 
-    private fun pending(): SyncState? = runCatching { SyncState.fromJson(JSONObject(pendingFile.readText())) }.getOrNull()
+    private fun pending(): SyncState? = SafeFile.read(pendingFile) { SyncState.fromJson(JSONObject(it)) }
 
     private fun savePending(state: SyncState) {
-        if (state.isEmpty) pendingFile.delete() else runCatching { pendingFile.writeText(state.toJson().toString()) }
+        if (state.isEmpty) SafeFile.delete(pendingFile) else SafeFile.write(pendingFile, state.toJson().toString())
     }
 
     /** Merges [incoming] into the library; what does not match a comic here is kept for later scans. */

@@ -73,9 +73,9 @@ Your own folders, SMB and WebDAV shares, Komga, Kavita and OPDS. Progress follow
 
 ## Highlights
 
-- **Comics:** CBZ, CBR (RAR4 and RAR5), CB7 and PDF, double pages on tablets, manga mode, webtoon scrolling, margin cropping and filters for old scans
+- **Comics:** CBZ, CBR (RAR4 and RAR5), CB7 and PDF, double pages on tablets, manga mode, webtoons with zoom, filling the screen, a way of reading remembered per series
 - **Books:** EPUB and Kindle files without DRM, your fonts, highlights with notes, a dictionary, read aloud and time left at your own pace
-- **3D:** eight places, drawn or photographed, with moving touches and ambient sound made live; the light of the place falls on the page
+- **3D:** eight places, lying down or upright like your device, with moving touches and ambient sound made live; the light of the place falls on the page
 - **Library:** a home that follows your reading, series and collections, quick filters, swipe to mark read, generated covers, widgets and stats
 - **Comfort:** brightness below the minimum, warm light, e-ink looks, rotation lock, volume keys and tap zones you choose
 - **E-readers:** on Android e-ink readers (Bigme, BOOX, PocketBook) it notices the screen: no motion, stronger colour or clean grey pages, screen cleaning, paging by buttons or volume keys
@@ -107,8 +107,8 @@ Every push to `main` builds a [test APK](https://github.com/ChristianDonatti/fwi
 - Comics and books share the library, collections and sync; with both, a switch at the top shows one or the other, and books can stand on a shelf by their spines
 - Text and page: seven page colours (paper, e-ink, calm, night and more), fonts made for reading (Literata, Bitter, Atkinson Hyperlegible, OpenDyslexic) or your own TTF and OTF files, size, line spacing, margins, justified text, hyphenation, bolder text, publisher styles, one or two columns
 - Page turns like paper (the page curls under your finger, as in the comics), or instant, slide or continuous scroll
-- 3D book (books and comics): the book lies in a place, its paper curving up from the gutter, the block of pages growing on the left as you read, and the cover opening when you start and closing when you finish; hardcover, paperback or stapled comic (picked by length, or by you), the colour of the place's light on the page, and a size of your choosing
-- Places, each drawn and as a photo, with moving touches: a desk, a library, by the fire, mountains, a park, a rainy window over a city, a beach at sunset, a starry night; ambient sound made live by the app (fire, rain, wind, birds, waves, crickets, a clock), and depth when you tilt the tablet
+- 3D book (books and comics): the book lies in a place, its paper curving up from the gutter, the block of pages growing on the left as you read, and the cover opening when you start and closing when you finish; hardcover, paperback or stapled comic (picked by length), the colour of the place's light on the page, and a size of your choosing
+- Places, turned to fit an upright screen too, with moving touches: a desk, a library, by the fire, mountains, a park, a rainy window over a city, a beach at sunset, a starry night; ambient sound made live by the app (fire, rain, wind, birds, waves, crickets, a clock), and depth when you tilt the tablet
 - Time left in the chapter or the book at your own reading pace, like on a Kindle; tap the line to see page or percentage instead
 - Contents, bookmarks, search in the whole book, highlights in four colours with notes, shared as Markdown, and a dictionary lookup
 - Read aloud with the device's voices, with speed and a sleep timer (minutes or end of chapter)
@@ -122,11 +122,13 @@ Every push to `main` builds a [test APK](https://github.com/ChristianDonatti/fwi
 - Paper page curl that follows your finger, with the back of the sheet and soft shadows; in landscape on tablets the page turns over the spine of a double spread
 - Guided reading, panel by panel or balloon by balloon: panels are found from the page gutters (with the ML model as a fallback) and speech balloons by an on-device model, both in reading order with a spotlight; double tap a balloon to zoom straight into it
 - Page overview with thumbnails, a page bar made of little pages (like Panels) with a big preview while you drag it, bookmarks, manga mode (right to left), automatic margin cropping, wide double pages shown whole
-- Vertical scrolling for webtoons and long strips (picked automatically for very tall pages)
+- Vertical scrolling for webtoons and long strips (picked automatically for very tall pages), with pinch and double tap zoom, and your exact place kept
+- Fill the width of the screen: a tap goes down the page before turning it
+- "Only for this series": page turn, direction, one or two pages and filling the screen remembered for each series
+- Reading settings in a see-through panel, so each change shows on the page
 - Your gestures: choose what a double tap, a long press and swiping up or down do (zoom, controls, page overview, bookmark, panel by panel, close)
-- Page turn feel: four page sounds, turn speed, how high the page arcs and how deep the fold shading is
 - Comfort: brightness just for reading, warm night light, keep the screen on, rotation lock, configurable tap zones, volume keys, a light vibration and an optional paper sound on each turn
-- Reader look: black, gray or paper background, spine shadow strength and an optional paper texture on the turning page
+- Black, gray or paper background
 - Page filters for old scans: yellowed paper made white again and faded ink darkened, less noise, sharper lines
 - Double pages split in two halves when only one page fits on screen
 
@@ -142,7 +144,7 @@ Every push to `main` builds a [test APK](https://github.com/ChristianDonatti/fwi
 - Clear messages when a file will not open (damaged, missing, offline, no access) with a retry, and a notice when a folder or server could not be read
 - Pinch to make covers bigger or smaller; a short welcome on first launch
 - Make it yours: six themes (Night, Paper, OLED, Comic, Manga, or follow the system) each with its own matching colours and title font; the highlight colour can also follow the selected cover or your wallpaper
-- Backdrops (cover glow, solid, slowly moving colours or your own picture), cover corners, shadows, titles and read marks (badge, ribbon or faded), a flat, tilted or fanned carousel
+- Backdrops (cover glow, solid, slowly moving colours or your own picture), cover corners and titles, a flat, tilted or fanned carousel
 - Home sections you can turn on, reorder and add to (pin a collection or a series), plus an optional greeting with your name
 - A choice of app icons that match the themes and colours
 - Series (even with a single issue), folders, your own collections with a reading order for events, a "Want to read" list, read/unread, filters, sorting and search
@@ -213,6 +215,6 @@ Archives in RAR5 format are read with [7-Zip-JBinding-4Android](https://github.c
 
 Books are opened and laid out with the [Readium Kotlin Toolkit](https://github.com/readium/kotlin-toolkit) (BSD-3-Clause). Kindle files are read with [libmobi](https://github.com/bfabiszewski/libmobi) by Bartek Fabiszewski (LGPL-3.0-or-later), built from source in `app/src/main/cpp/libmobi`.
 
-The photos of the eight places were generated for Fwip with GPT Image 2.6 through [Higgsfield](https://higgsfield.ai) (see `app/src/main/assets/scenes/CREDITS.txt`). The drawn scenes and all ambient sounds are made in code by Fwip.
+The photos of the eight places were generated for Fwip with GPT Image 2.6 through [Higgsfield](https://higgsfield.ai) (see `app/src/main/assets/scenes/CREDITS.txt`). All ambient sounds are made in code by Fwip.
 
 Fonts: [Unbounded](https://github.com/googlefonts/unbounded) and [Manrope](https://github.com/sharanda/manrope) for the app, and [Literata](https://github.com/googlefonts/literata), [Bitter](https://github.com/solmatas/BitterPro) and [Atkinson Hyperlegible](https://www.brailleinstitute.org/freefont/) for books, all under the SIL Open Font License 1.1 (see `FONTS-OFL.txt`).

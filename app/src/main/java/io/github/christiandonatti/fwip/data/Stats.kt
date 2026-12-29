@@ -86,11 +86,9 @@ class ReadingStats(private val dir: File) {
         sessionComic = null
     }
 
-    private fun load(): MutableMap<String, DayStats> = runCatching { daysFromJson(JSONObject(file.readText())) }.getOrDefault(mutableMapOf())
+    private fun load(): MutableMap<String, DayStats> = SafeFile.read(file) { daysFromJson(JSONObject(it)) } ?: mutableMapOf()
 
-    private fun save() {
-        runCatching { file.writeText(daysToJson(days).toString()) }
-    }
+    private fun save() = SafeFile.writeLater(file) { toJson().toString() }
 
     companion object {
         private fun othersFile(dir: File) = File(dir, "stats_others.json")

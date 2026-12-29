@@ -191,7 +191,7 @@ fun StatsScreen(
                     Text(str(R.string.stats_no_complete), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
                 }
                 completeSeries.take(12).forEach { (shelf, list) ->
-                    Text("${shelf.title} · ${countLabel(list.size)}", style = MaterialTheme.typography.bodyMedium, color = FwipColors.TextSoft)
+                    Text("${shelf.title} · ${countLabel(list, withRead = false)}", style = MaterialTheme.typography.bodyMedium, color = FwipColors.TextSoft)
                 }
             }
 

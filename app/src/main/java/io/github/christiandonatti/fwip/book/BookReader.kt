@@ -36,6 +36,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -77,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -98,7 +100,6 @@ import androidx.fragment.app.commitNow
 import io.github.christiandonatti.fwip.R
 import io.github.christiandonatti.fwip.data.BookSources
 import io.github.christiandonatti.fwip.data.Comic
-import io.github.christiandonatti.fwip.reader.InkFlash
 import io.github.christiandonatti.fwip.reader.InkLook
 import io.github.christiandonatti.fwip.reader.LightSettings
 import io.github.christiandonatti.fwip.reader.ReaderKeys
@@ -172,6 +173,10 @@ suspend fun openBook(context: Context, comic: Comic): OpenedBook = withContext(D
 
 /** Page and text colours for the current book theme, made e-ink-like when the e-ink look is on. */
 internal fun pageColors(theme: BookTheme, ink: InkLook): Pair<Int, Int> = when {
+    // On a real e-ink screen the text is pure black (or pure white on black): the screen's own
+    // greys already soften it, and any grey in the letters costs sharpness.
+    io.github.christiandonatti.fwip.ui.EReader.active ->
+        if (theme.dark) 0xFF000000.toInt() to 0xFFFFFFFF.toInt() else theme.background to 0xFF000000.toInt()
     ink == InkLook.Off -> theme.background to theme.text
     theme.dark -> 0xFF1B1B1C.toInt() to 0xFFCFCCC4.toInt()
     else -> 0xFFE6E3DA.toInt() to 0xFF1E1E21.toInt()
@@ -332,9 +337,10 @@ private fun BookReader(
     val publication = book.publication
     val language = publication.metadata.languages.firstOrNull()
 
-    // Where to start: the exact place saved last time, else the page the library knows.
+    // Where to start: the exact place saved last time, else the page the library knows. A book read
+    // to the end, or started over, opens on its first page.
     val initial = remember {
-        notes.lastLocator?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
+        notes.lastLocator?.takeIf { startPage > 0 }?.let { runCatching { Locator.fromJSON(JSONObject(it)) }.getOrNull() }
             ?: book.positions.flatten().getOrNull(startPage)
     }
 
@@ -408,7 +414,7 @@ private fun BookReader(
     ImmersiveBars(visible = chrome || panel != null)
     val feedback = io.github.christiandonatti.fwip.reader.rememberTurnFeedback()
     val reader = remember { ReaderSettings.get(context) }
-    turner.onTurned = { feedback.turn(reader.turnHaptic, reader.turnSound, reader.soundKind) }
+    turner.onTurned = { feedback.turn(reader.turnHaptic, reader.turnSound) }
     turner.enabled = (book3d || settings.turn == BookTurn.Paper) && !reduceMotion
     // Ambient sound of the scene, only while reading in 3D and the app is in front.
     val ambient = io.github.christiandonatti.fwip.book.scene.AmbientSound.shared
@@ -455,9 +461,10 @@ private fun BookReader(
         }
         val fraction = locator?.locations?.totalProgression?.toFloat() ?: 0f
         val bookPage = bookPageRect(wPx, hPx, topInset + with(density) { 22.dp.toPx() }, bottomInset + with(density) { 48.dp.toPx() }, settings.bookScale, spread)
-        val edition = settings.bookEdition.resolve(comic = false, pages = book.total)
+        val edition = editionOf(comic = false, pages = book.total)
         val shape = remember(bookPage, spread, edition, (fraction * 200).toInt()) { BookShape(bookPage, spread, edition, fraction, book.total) }
-        val sceneLight = if (settings.sceneLight) SceneLight.of(settings.scene) else SceneLight.Neutral.copy(fromDegrees = SceneLight.of(settings.scene).fromDegrees)
+        val sceneLight = SceneLight.of(settings.scene, upright = hPx > wPx)
+        val sceneMotion = !reduceMotion && ink == InkLook.Off
         // At its very beginning the book lies shut, showing its cover, until the first turn.
         var userOpened by remember { mutableStateOf(false) }
         val atStart = locator?.let { atBookStart(publication, it) } ?: false
@@ -512,12 +519,7 @@ private fun BookReader(
                         }
                     },
             ) {
-                io.github.christiandonatti.fwip.book.scene.SceneBackground(
-                    scene = settings.scene,
-                    photo = settings.isPhoto(settings.scene) && io.github.christiandonatti.fwip.book.scene.scenePhotoExists(context, settings.scene),
-                    motion = settings.sceneMotion && !reduceMotion && ink == InkLook.Off,
-                    parallax = settings.parallax && !reduceMotion,
-                )
+                io.github.christiandonatti.fwip.book.scene.SceneBackground(settings.scene, motion = sceneMotion)
             }
             BookBody(shape, board, Color(pageBg), sceneLight)
         }
@@ -540,17 +542,12 @@ private fun BookReader(
         // While a page turns, the turn covers the pages anyway (and one layer less over it is easier on GPUs).
         if (book3d && turner.turn == null) BookFront(shape, sceneLight)
         TurnOverlay(turner, Color(pageBg))
-        if (book3d) SceneLightLayer(shape, sceneLight, settings.sceneMotion && !reduceMotion && ink == InkLook.Off)
+        if (book3d) SceneLightLayer(shape, sceneLight, sceneMotion)
         if (book3d) {
             BookCover(
                 shape, remember(cover) { cover?.asImageBitmap() }, board, ready = pagePainted, closed = showEnd || shut,
                 place = {
-                    io.github.christiandonatti.fwip.book.scene.SceneBackground(
-                        scene = settings.scene,
-                        photo = settings.isPhoto(settings.scene) && io.github.christiandonatti.fwip.book.scene.scenePhotoExists(context, settings.scene),
-                        motion = settings.sceneMotion && !reduceMotion && ink == InkLook.Off,
-                        parallax = settings.parallax && !reduceMotion,
-                    )
+                    io.github.christiandonatti.fwip.book.scene.SceneBackground(settings.scene, motion = sceneMotion)
                 },
             )
         }
@@ -612,9 +609,13 @@ private fun BookReader(
                 if (lastPos >= 0 && pos > lastPos && pos - lastPos <= 3 && now - lastAt in 3_000L..240_000L) notes.addReading(pos - lastPos, now - lastAt)
                 if (pos != lastPos) { lastPos = pos; lastAt = now }
                 if (now - lastSave > 4_000) { notes.save(); lastSave = now }
-                onProgress(pos, book.total)
+                // The last page on screen may begin one position before the last.
+                val end = atBookEnd(publication, loc) && pos >= book.total - 2 && book.total > 2
+                onProgress(if (end) book.total - 1 else pos, book.total)
             }
         }
+        // Turning past the last page is finishing the book, wherever the last position falls.
+        LaunchedEffect(showEnd) { if (showEnd) onProgress(book.total - 1, book.total) }
         DisposableEffect(Unit) { onDispose { notes.save() } }
         // Highlights, and the paragraph being read aloud.
         LaunchedEffect(nav, notesVersion) {
@@ -649,16 +650,15 @@ private fun BookReader(
 
         val pos = locator?.let { positionIndex(book, it) } ?: 0
         ReadingLightLayer(light)
-        val ereader = io.github.christiandonatti.fwip.ui.EReader
-        if (ereader.active && ereader.flashEvery > 0) InkFlash(pos / ereader.flashEvery, true) else InkFlash(pos, light.inkFlash)
+        io.github.christiandonatti.fwip.reader.ReaderFlash(pos, chrome || panel != null || editing != null || showEnd)
 
         // ---------- The quiet line at the bottom (tap to change what it shows) ----------
         if (!chrome && panel == null) {
-            ReadingStatus(light.showClock, light.showBattery)
+            ReadingStatus(light.showClock)
             Text(
                 progressLabel(settings.progress, book, locator, notes),
                 style = MaterialTheme.typography.labelSmall,
-                color = if (book3d) Color.White.copy(alpha = 0.85f) else Color(pageColors(settings.theme, ink).second).copy(alpha = 0.55f),
+                color = if (book3d) Color.White.copy(alpha = 0.85f) else Color(pageColors(settings.theme, ink).second).copy(alpha = if (io.github.christiandonatti.fwip.ui.EReader.active) 0.85f else 0.55f),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
@@ -671,6 +671,9 @@ private fun BookReader(
         }
 
         // ---------- Controls ----------
+        // On e-ink a see-through bar leaves the text half grey behind it: solid there, with a line.
+        val eInk = io.github.christiandonatti.fwip.ui.EReader.active
+        val barColor = if (eInk) FwipColors.Panel else FwipColors.Panel.copy(alpha = 0.96f)
         AnimatedVisibility(
             visible = chrome && panel == null,
             enter = fadeIn() + slideInVertically { -it / 2 },
@@ -682,7 +685,8 @@ private fun BookReader(
             Row(
                 Modifier
                     .fillMaxWidth()
-                    .background(FwipColors.Panel.copy(alpha = 0.96f))
+                    .background(barColor)
+                    .then(if (eInk) Modifier.drawBehind { drawLine(Color.Black, Offset(0f, size.height), Offset(size.width, size.height), 1.5.dp.toPx()) } else Modifier)
                     .windowInsetsPadding(WindowInsets.statusBarsIgnoringVisibility)
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -711,7 +715,7 @@ private fun BookReader(
                         CircleIconButton(Icons.Filled.MoreVert, str(R.string.more_options), { menu = true }, size = 44.dp)
                         DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, containerColor = FwipColors.PanelHigh) {
                             DropdownMenuItem(text = { Text(str(R.string.book_search)) }, leadingIcon = { Icon(Icons.Filled.Search, null) }, onClick = { menu = false; panel = BookPanel.Search })
-                            DropdownMenuItem(text = { Text(str(R.string.book_scene)) }, leadingIcon = { Text("3D", style = MaterialTheme.typography.labelMedium) }, onClick = { menu = false; panel = BookPanel.Scene })
+                            if (!eInk) DropdownMenuItem(text = { Text(str(R.string.book_scene)) }, leadingIcon = { Text("3D", style = MaterialTheme.typography.labelMedium) }, onClick = { menu = false; panel = BookPanel.Scene })
                             DropdownMenuItem(text = { Text(str(R.string.book_listen)) }, leadingIcon = { Text("♪") }, onClick = { menu = false; panel = BookPanel.Listen })
                             val config = androidx.compose.ui.platform.LocalConfiguration.current
                             val rotationLocked = light.rotation != io.github.christiandonatti.fwip.reader.ScreenRotation.Auto
@@ -730,7 +734,7 @@ private fun BookReader(
                 } else {
                     CircleIconButton(Icons.Filled.Search, str(R.string.book_search), { panel = BookPanel.Search }, size = 44.dp)
                     TextIconButton("Aa", str(R.string.book_text_settings)) { panel = BookPanel.Text }
-                    TextIconButton("3D", str(R.string.book_scene)) { panel = BookPanel.Scene }
+                    if (!eInk) TextIconButton("3D", str(R.string.book_scene)) { panel = BookPanel.Scene }
                     TextIconButton("♪", str(R.string.book_listen)) { panel = BookPanel.Listen }
                     io.github.christiandonatti.fwip.reader.RotationLockButton(light)
                     CircleIconButton(
@@ -754,7 +758,8 @@ private fun BookReader(
             Column(
                 Modifier
                     .fillMaxWidth()
-                    .background(FwipColors.Panel.copy(alpha = 0.96f))
+                    .background(barColor)
+                    .then(if (eInk) Modifier.drawBehind { drawLine(Color.Black, Offset(0f, 0f), Offset(size.width, 0f), 1.5.dp.toPx()) } else Modifier)
                     .windowInsetsPadding(WindowInsets.navigationBarsIgnoringVisibility)
                     .padding(horizontal = 20.dp, vertical = 10.dp),
             ) {
@@ -919,6 +924,7 @@ private fun TextIconButton(text: String, description: String, onClick: () -> Uni
             .padding(0.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(FwipColors.Surface)
+            .border(1.dp, FwipColors.Stroke, RoundedCornerShape(22.dp))
             .semantics { contentDescription = description }
             .clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = description, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),

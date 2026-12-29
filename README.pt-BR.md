@@ -73,9 +73,9 @@ Suas pastas, compartilhamentos SMB e WebDAV, Komga, Kavita e OPDS. O progresso a
 
 ## Destaques
 
-- **HQs:** CBZ, CBR (RAR4 e RAR5), CB7 e PDF, páginas duplas no tablet, modo mangá, rolagem de webtoon, corte de margens e filtros para scans antigos
+- **HQs:** CBZ, CBR (RAR4 e RAR5), CB7 e PDF, páginas duplas no tablet, modo mangá, webtoons com zoom, preencher a tela, um jeito de ler lembrado por série
 - **Livros:** EPUB e Kindle sem DRM, suas fontes, destaques com notas, dicionário, leitura em voz alta e tempo restante no seu ritmo
-- **3D:** oito lugares, desenhados ou em foto, com movimento e som ambiente criado na hora; a luz do lugar cai sobre a página
+- **3D:** oito lugares, deitados ou em pé como o seu aparelho, com movimento e som ambiente criado na hora; a luz do lugar cai sobre a página
 - **Biblioteca:** um Início que acompanha sua leitura, séries e coleções, filtros rápidos, deslizar para marcar como lida, capas geradas, widgets e estatísticas
 - **Conforto:** brilho abaixo do mínimo, luz quente, visual e-ink, travar a rotação, botões de volume e zonas de toque à sua escolha
 - **E-readers:** em leitores de tinta eletrônica com Android (Bigme, BOOX, PocketBook) ele percebe a tela: sem movimento, cor mais forte ou cinza limpo, limpeza da tela, páginas por botões ou teclas de volume
@@ -107,8 +107,8 @@ Cada push na `main` gera um [APK de teste](https://github.com/ChristianDonatti/f
 - HQs e livros dividem a biblioteca, as coleções e a sincronização; com os dois, uma chave no topo mostra um ou outro, e os livros podem ficar numa estante pelas lombadas
 - Texto e página: sete cores de página (papel, e-ink, calma, noite e outras), fontes feitas para leitura (Literata, Bitter, Atkinson Hyperlegible, OpenDyslexic) ou suas próprias TTF e OTF, tamanho, entrelinha, margens, texto justificado, hifenização, texto mais forte, estilos da editora, uma ou duas colunas
 - Virada de página como papel (a folha curva sob o dedo, como nas HQs), ou instantânea, deslizando ou rolagem contínua
-- Livro 3D (livros e HQs): o livro fica num lugar, o papel subindo a partir da lombada, o bloco de folhas crescendo à esquerda conforme você lê, e a capa que abre quando você começa e fecha quando termina; capa dura, brochura ou HQ grampeada (pelo tamanho, ou à sua escolha), a cor da luz do lugar na página e o tamanho que você quiser
-- Lugares, cada um desenhado e em foto, com movimento: escrivaninha, biblioteca, lareira, montanhas, parque, janela com chuva sobre a cidade, praia ao pôr do sol, noite estrelada; som ambiente criado na hora pelo app (fogo, chuva, vento, pássaros, ondas, grilos, relógio) e profundidade ao inclinar o tablet
+- Livro 3D (livros e HQs): o livro fica num lugar, o papel subindo a partir da lombada, o bloco de folhas crescendo à esquerda conforme você lê, e a capa que abre quando você começa e fecha quando termina; capa dura, brochura ou HQ grampeada (pelo tamanho), a cor da luz do lugar na página e o tamanho que você quiser
+- Lugares, que também se ajustam à tela em pé, com movimento: escrivaninha, biblioteca, lareira, montanhas, parque, janela com chuva sobre a cidade, praia ao pôr do sol, noite estrelada; som ambiente criado na hora pelo app (fogo, chuva, vento, pássaros, ondas, grilos, relógio) e profundidade ao inclinar o tablet
 - Tempo restante no capítulo ou no livro no seu ritmo de leitura, como no Kindle; toque na linha para ver página ou porcentagem
 - Sumário, marcadores, busca no livro todo, destaques em quatro cores com notas, compartilhados em Markdown, e dicionário
 - Leitura em voz alta com as vozes do aparelho, velocidade e timer para dormir (minutos ou fim do capítulo)
@@ -122,11 +122,13 @@ Cada push na `main` gera um [APK de teste](https://github.com/ChristianDonatti/f
 - Virada de página de papel que segue o dedo, com o verso da folha e sombras suaves; no tablet deitado a página vira sobre a lombada de uma página dupla
 - Leitura guiada, quadro a quadro ou balão por balão: os quadros são achados pelas calhas da página (com o modelo de ML de reserva) e os balões por um modelo no aparelho, os dois na ordem de leitura com um foco de luz; dois toques num balão dão zoom direto nele
 - Grade de páginas com miniaturas, barra de páginas feita de paginazinhas (como no Panels) com prévia grande ao arrastar, marcadores, modo mangá (direita para esquerda), corte automático de margens, páginas duplas largas mostradas inteiras
-- Rolagem vertical para webtoons e tiras longas (escolhida sozinha para páginas muito altas)
+- Rolagem vertical para webtoons e tiras longas (escolhida sozinha para páginas muito altas), com zoom de pinça e de dois toques, e o ponto exato guardado
+- Preencher a largura da tela: um toque desce pela página antes de virar
+- "Só nesta série": virada, direção, uma ou duas páginas e preencher a tela lembrados para cada série
+- Ajustes de leitura num painel transparente, com cada mudança aparecendo na página
 - Seus gestos: escolha o que fazem dois toques, toque longo e deslizar para cima ou para baixo (zoom, controles, grade de páginas, marcador, quadro a quadro, fechar)
-- Sensação da virada: quatro sons de página, velocidade, altura do arco e profundidade da sombra da dobra
 - Conforto: brilho só para a leitura, luz quente à noite, tela sempre ligada, travar a rotação, zonas de toque configuráveis, botões de volume, vibração leve e som de papel opcional a cada virada
-- Visual do leitor: fundo preto, cinza ou papel, força da sombra da lombada e textura de papel opcional na folha que vira
+- Fundo preto, cinza ou papel
 - Filtros para scans antigos: papel amarelado volta a ficar branco e tinta desbotada fica mais escura, menos ruído, traços mais nítidos
 - Páginas duplas divididas em duas metades quando só cabe uma página na tela
 
@@ -142,14 +144,14 @@ Cada push na `main` gera um [APK de teste](https://github.com/ChristianDonatti/f
 - Mensagens claras quando um arquivo não abre (danificado, sumiu, sem internet, sem acesso) com Tentar de novo, e um aviso quando uma pasta ou servidor não pôde ser lido
 - Pinça para aumentar ou diminuir as capas; boas-vindas curtas na primeira vez
 - Do seu jeito: seis temas (Noite, Papel, OLED, Gibi, Mangá ou o do sistema), cada um com suas cores e fonte de título; a cor de destaque também pode seguir a capa escolhida ou o papel de parede
-- Fundos (brilho da capa, cor sólida, cores em movimento lento ou uma foto sua), cantos das capas, sombras, títulos e marcas de lido (selo, faixa ou esmaecido), carrossel reto, inclinado ou em leque
+- Fundos (brilho da capa, cor sólida, cores em movimento lento ou uma foto sua), cantos e títulos das capas, carrossel reto, inclinado ou em leque
 - Seções do Início que você liga, reordena e acrescenta (fixe uma coleção ou série), e uma saudação com seu nome se quiser
 - Ícones do app que combinam com os temas e cores
 - Séries (mesmo com uma edição só), pastas, suas coleções com ordem de leitura para eventos, lista "Quero ler", lidas e não lidas, filtros, ordem e busca
 - Listas de leitura do ComicRack (.cbl) importadas como coleções na ordem de leitura, com a lista das edições que faltam
 - Selo NOVO nas HQs que acabaram de chegar e, se quiser, notificação quando sai uma edição nova de uma série que você lê (no NAS também)
 - Sua cor, imagem e logo para qualquer série, pasta, coleção ou editora; editoras ganham prateleiras próprias
-- A biblioteca em capas ou lista compacta; progresso nas capas como barra, anel, porcentagem ou nada; escolha a aba de abertura e esconda as que não usa
+- A biblioteca em capas ou lista compacta; visão, filtro e ordem lembrados; puxe para baixo para atualizar; escolha a aba de abertura e esconda as que não usa
 - Tela de armazenamento: quanto ocupam downloads, capas e arquivos temporários, e downloads lidos apagados sozinhos quando ainda estão no NAS
 - Receba HQs pelo Wi-Fi: abra no navegador do computador o endereço mostrado e solte os arquivos
 - Corrija nomes, séries e capas à mão: edite uma edição, renomeie uma série inteira ou escolha a capa em qualquer página ou imagem

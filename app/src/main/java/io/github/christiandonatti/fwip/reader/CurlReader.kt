@@ -39,6 +39,9 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
 
+/** How high the corner rises on a tapped turn, as a share of the page height. */
+internal const val TURN_LIFT = 0.16f
+
 /** Turn bookkeeping for [CurlReader], kept outside composition so gestures and commands share it. */
 @Stable
 private class CurlController(initialHost: ReaderHost, start: Int) {
@@ -81,7 +84,12 @@ private class CurlController(initialHost: ReaderHost, start: Int) {
     private fun sizeOf(page: Int): IntSize? = bitmap(page)?.let { IntSize(it.width, it.height) }
 
     /** Logical (left-to-right) placement of a spread; manga mode mirrors only when drawing. */
-    fun logical(spread: Int) = SpreadLayout.place(host.spreads[spread], host.double, rtl = false, w, h, ::sizeOf, host::isWide)
+    fun logical(spread: Int): List<PlacedPage> {
+        val placed = SpreadLayout.place(host.spreads[spread], host.double, rtl = false, w, h, ::sizeOf, host::isWide, host.fill)
+        // The page on screen turns from where it was pulled to; the others start at their top.
+        val dy = if (host.fill && spread == current) zoom?.takeIf { !it.isZoomed }?.offset?.y ?: 0f else 0f
+        return if (dy == 0f) placed else placed.map { it.copy(rect = it.rect.translate(0f, dy)) }
+    }
 
     /** Whether going [forward] from the current spread is possible at all. */
     fun canGo(forward: Boolean) = if (forward) current < host.spreads.lastIndex else current > 0
@@ -110,7 +118,7 @@ private class CurlController(initialHost: ReaderHost, start: Int) {
             val target = if (complete) t.end else t.corner
             val distance = (target - t.point).getDistance()
             val anim = Animatable(t.point, Offset.VectorConverter)
-            anim.animateTo(target, tween(((180 + distance / w * 260).coerceIn(180f, 420f) * ReaderLook.speed).toInt(), easing = FastOutSlowInEasing)) {
+            anim.animateTo(target, tween((180 + distance / w * 260).coerceIn(180f, 420f).toInt(), easing = FastOutSlowInEasing)) {
                 t.point = value
             }
             // Pages, not indices: the layout may have been rebuilt while the page was moving.
@@ -136,14 +144,14 @@ private class CurlController(initialHost: ReaderHost, start: Int) {
             onTurn()
             return
         }
-        zoom?.snapReset()
+        if (zoom?.isZoomed == true) zoom?.snapReset()
         onTurn()
         turn = t
         animating = true
         try {
-            val lift = t.leaf.height * ReaderLook.lift
+            val lift = t.leaf.height * TURN_LIFT
             val anim = Animatable(if (forward) 0f else 1f)
-            anim.animateTo(if (forward) 1f else 0f, tween((520 * ReaderLook.speed).toInt(), easing = FastOutSlowInEasing)) {
+            anim.animateTo(if (forward) 1f else 0f, tween(520, easing = FastOutSlowInEasing)) {
                 val x = t.corner.x + (t.end.x - t.corner.x) * value
                 t.point = Offset(x, t.corner.y - lift * sin(PI * value).toFloat())
             }
@@ -279,7 +287,7 @@ fun CurlReader(
                 onDoubleTap = { pos -> onDoubleTap(pos, zoom) },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                SpreadView(spreads[ctl.current], host.double, host.rtl, host.cache, host.decodeW, host.decodeH, isWide = host::isWide)
+                SpreadView(spreads[ctl.current], host.double, host.rtl, host.cache, host.decodeW, host.decodeH, isWide = host::isWide, fill = host.fill, onOverflow = { zoom.overflow = it })
             }
         }
         if (veil.alpha > 0f && ctl.turn == null) Canvas(Modifier.fillMaxSize()) { drawRect(veil) }

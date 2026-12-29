@@ -73,7 +73,7 @@ private fun loadReading(context: Context, max: Int): List<Reading> {
     // One entry per comic, even when it is both on the tablet and on the NAS.
     return io.github.christiandonatti.fwip.data.Twins.split(repo.cachedComics()).visible
         .map { c -> LibraryItem(c, repo.coverPathIfReady(c), repo.colorFor(c), repo.progressFor(c.id), repo.metaFor(c)) }
-        .filter { it.progress?.started == true && it.progress.finished.not() }
+        .filter { it.progress?.inProgress == true }
         .sortedByDescending { it.progress?.lastRead ?: 0L }
         .take(max)
         .map { item ->

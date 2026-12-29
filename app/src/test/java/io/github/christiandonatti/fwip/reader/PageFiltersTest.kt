@@ -85,6 +85,40 @@ class PageFiltersTest {
     }
 
     @Test
+    fun einkSmoothGreysUseTheScreensSixteenGreys() {
+        val w = 64
+        // A grey ramp with black text-like lines on white paper.
+        val px = IntArray(w * w) { i ->
+            val x = i % w; val y = i / w
+            when {
+                y < 4 -> rgb(255, 255, 255)
+                y in 4..5 -> rgb(0, 0, 0)
+                else -> { val v = x * 255 / (w - 1); rgb(v, v, v) }
+            }
+        }
+        PageFilters(eink = io.github.christiandonatti.fwip.ui.EReader.Pages.Grey, einkDither = true).process(px, w, w)
+        for (p in px) assertEquals("level ${r(p)}", 0, r(p) % 17)
+        // Paper and ink stay clean.
+        assertEquals(255, r(px[0]))
+        assertEquals(0, r(px[4 * w + 10]))
+        // The average along a row still follows the ramp: the middle is mid grey, not a band.
+        val mid = (10 until w).map { y -> r(px[y * w + w / 2]) }.average()
+        assertTrue("mid $mid", mid in 90.0..170.0)
+    }
+
+    @Test
+    fun einkColourStrengthCanBeSoftOrStrong() {
+        fun spread(b: io.github.christiandonatti.fwip.ui.EReader.Boost): Int {
+            val px = IntArray(16) { rgb(200, 110, 90) }
+            PageFilters(eink = io.github.christiandonatti.fwip.ui.EReader.Pages.Color, einkBoost = b).process(px, 4, 4)
+            return r(px[0]) - (px[0] and 0xff)
+        }
+        val soft = spread(io.github.christiandonatti.fwip.ui.EReader.Boost.Soft)
+        val strong = spread(io.github.christiandonatti.fwip.ui.EReader.Boost.Strong)
+        assertTrue("soft $soft strong $strong", strong > soft && soft > 110)
+    }
+
+    @Test
     fun einkReadersAreFound() {
         assertEquals("Bigme B6 Color", io.github.christiandonatti.fwip.ui.EReader.detect("bigme", "Bigme", "B6 Color", "b6", "b6c"))
         assertEquals("Onyx BOOX Go Color 7", io.github.christiandonatti.fwip.ui.EReader.detect("Onyx", "Boox", "BOOX Go Color 7", "go7", "go7"))

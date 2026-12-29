@@ -122,7 +122,7 @@ private fun Spine(item: LibraryItem, height: Dp, onOpen: (LibraryItem) -> Unit, 
             style = MaterialTheme.typography.labelMedium,
             modifier = Modifier.padding(vertical = 18.dp).sideways(),
         )
-        if (p != null && p.started && !p.finished) {
+        if (p != null && p.inProgress) {
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(5.dp).background(FwipColors.Amber))
         }
     }

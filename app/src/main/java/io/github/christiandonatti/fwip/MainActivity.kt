@@ -7,6 +7,8 @@ import io.github.christiandonatti.fwip.data.isBook
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.compose.ui.platform.compositionContext
+import androidx.compose.ui.platform.createLifecycleAwareWindowRecomposer
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
@@ -38,10 +40,18 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+/** The pace of every Compose animation in the app: none on e-ink, the system's elsewhere. */
+private object FwipMotion : androidx.compose.ui.MotionDurationScale {
+    @Volatile var system = 1f
+    override val scaleFactor: Float
+        get() = if (io.github.christiandonatti.fwip.ui.EReader.active) 0f else system
+}
+
 class MainActivity : androidx.fragment.app.FragmentActivity() {
 
     private val viewModel: FwipViewModel by viewModels()
 
+    @OptIn(androidx.compose.ui.InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -56,6 +66,17 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         if (savedInstanceState == null) handleOpenIntent(intent)
         val ui = UiSettings.get(this)
         ui.apply()
+        // Compose's animations run on a clock Fwip sets: on an e-ink screen every animation jumps
+        // straight to its end (each frame of a slide or fade would be another smear on the screen),
+        // elsewhere they follow the system's animation speed as usual.
+        io.github.christiandonatti.fwip.ui.EReader.init(this)
+        FwipMotion.system = runCatching {
+            android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
+        runCatching {
+            val decor = window.decorView
+            decor.compositionContext = decor.createLifecycleAwareWindowRecomposer(FwipMotion, lifecycle)
+        }
 
         setContent {
             // Every setting that changes colours or fonts re-applies the look.
@@ -65,13 +86,15 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
             FwipTheme {
                 val state by viewModel.state.collectAsStateWithLifecycle()
                 val readerOpen = state.readerComic != null
-                // Light library: the lights go down while the reader opens, and back up after.
-                LaunchedEffect(readerOpen) {
-                    androidx.compose.animation.core.animate(FwipColors.dim, if (readerOpen) 1f else 0f, animationSpec = tween(360)) { v, _ ->
+                // Light library: the lights go down while the reader opens, and back up after. On e-ink it
+                // all stays light: big dark bars are slow to draw there and leave traces on the page.
+                val lightsDown = readerOpen && !io.github.christiandonatti.fwip.ui.EReader.active
+                LaunchedEffect(lightsDown) {
+                    androidx.compose.animation.core.animate(FwipColors.dim, if (lightsDown) 1f else 0f, animationSpec = tween(360)) { v, _ ->
                         FwipColors.dim = v
                     }
                 }
-                val lightBars = FwipColors.chosen.light && !readerOpen
+                val lightBars = FwipColors.chosen.light && !lightsDown
                 val view = androidx.compose.ui.platform.LocalView.current
                 SideEffect {
                     val bars = androidx.core.view.WindowCompat.getInsetsController(window, view)
@@ -201,6 +224,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                         addFolder = { pickFolder.launch(null) },
                         removeFolder = viewModel::removeFolder,
                         refresh = viewModel::refresh,
+                        restart = viewModel::restart,
                         setRead = { ids, read -> window.decorView.tick(); viewModel.setReadWithUndo(ids, read) },
                         createCollection = viewModel::createCollection,
                         renameCollection = viewModel::renameCollection,
@@ -285,7 +309,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                     } else {
                         val progress = viewModel.repository.progressFor(comic.id)
                         val start = when {
-                            progress != null && !progress.finished -> progress.page
+                            progress != null -> progress.resumePage
                             progress == null && comic.remote != null -> comic.remote.startPage
                             else -> 0
                         }
@@ -322,6 +346,7 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
                             startPage = start,
                             onClose = viewModel::closeReader,
                             onProgress = { page, count -> viewModel.saveProgress(comic, page, count) },
+                            series = item?.series?.name?.takeIf { it.isNotBlank() }?.let { io.github.christiandonatti.fwip.data.seriesKey(it) to it },
                         )
                     }
                 }
@@ -366,6 +391,9 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.onResume()
+        FwipMotion.system = runCatching {
+            android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }.getOrDefault(1f)
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

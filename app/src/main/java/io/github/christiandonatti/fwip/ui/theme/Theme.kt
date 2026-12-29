@@ -260,6 +260,10 @@ object FwipColors {
     val Panel get() = pick { it.panel }
     val PanelHigh get() = pick { it.panelHigh }
     val Danger get() = pick { it.danger }
+    /** Bars over the page in the reader: dark glass, or solid and light on e-ink, where dark areas leave traces. */
+    val ReaderBar get() = if (isLight) Panel else Color(0xE6121318)
+    /** Whole panes over the page, like the page overview. */
+    val ReaderPane get() = if (isLight) Ink else Color(0xF70B0C10)
     val Glow = Color(0xFF2E6BB0)
 }
 
@@ -322,6 +326,7 @@ fun typographyFor(font: TitleFont): Typography {
 
 /** Wraps the app: colours and fonts come from [FwipColors], which the look settings fill in. */
 @Composable
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 fun FwipTheme(content: @Composable () -> Unit) {
     val font = FwipColors.titleFont
     val typography = remember(font) { typographyFor(font) }
@@ -345,6 +350,12 @@ fun FwipTheme(content: @Composable () -> Unit) {
     }
     MaterialTheme(colorScheme = scheme, typography = typography) {
         // Text drawn outside a Surface would otherwise default to black.
-        CompositionLocalProvider(LocalContentColor provides FwipColors.Text, content = content)
+        // On e-ink a press shows no ripple: its spreading circle is a dozen smeared frames.
+        CompositionLocalProvider(
+            LocalContentColor provides FwipColors.Text,
+            androidx.compose.material3.LocalRippleConfiguration provides
+                if (io.github.christiandonatti.fwip.ui.EReader.active) null else androidx.compose.material3.RippleConfiguration(),
+            content = content,
+        )
     }
 }

@@ -19,7 +19,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.zIndex
@@ -58,7 +57,7 @@ fun PagerReader(
                         val target = (pagerState.currentPage + cmd.delta).coerceIn(0, spreads.lastIndex)
                         if (target != pagerState.currentPage) {
                             if (style == TurnStyle.Instant) pagerState.scrollToPage(target)
-                            else pagerState.animateScrollToPage(target, animationSpec = androidx.compose.animation.core.tween((380 * ReaderLook.speed).toInt()))
+                            else pagerState.animateScrollToPage(target, animationSpec = androidx.compose.animation.core.tween(380))
                         }
                     }
                 }
@@ -92,7 +91,7 @@ fun PagerReader(
         Box(
             Modifier
                 .fillMaxSize()
-                .turnEffect(pagerState, index, style, host.rtl, host.double)
+                .turnEffect(pagerState, index, style, host.rtl)
                 // Opaque like paper, so the page underneath never shows through the margins.
                 .background(FwipColors.ReaderBg)
         ) {
@@ -102,50 +101,24 @@ fun PagerReader(
                 onDoubleTap = { pos -> onDoubleTap(pos, zoom) },
                 modifier = Modifier.fillMaxSize(),
             ) {
-                SpreadView(spreads[index], host.double, host.rtl, host.cache, host.decodeW, host.decodeH, isWide = host::isWide)
+                SpreadView(spreads[index], host.double, host.rtl, host.cache, host.decodeW, host.decodeH, isWide = host::isWide, fill = host.fill, onOverflow = { zoom.overflow = it })
             }
         }
     }
 }
 
-/**
- * Page turn animation driven by the pager's scroll position.
- * Girar: the page you leave rotates over its spine, revealing the next one underneath.
- * Deslizar: the next page slides over the current one, which sinks back slightly.
- */
-private fun Modifier.turnEffect(
-    pagerState: PagerState,
-    index: Int,
-    style: TurnStyle,
-    rtl: Boolean,
-    double: Boolean,
-): Modifier {
+/** The turn that slides: the next page comes over the current one, which sinks back a little. */
+private fun Modifier.turnEffect(pagerState: PagerState, index: Int, style: TurnStyle, rtl: Boolean): Modifier {
     if (style == TurnStyle.Instant) return this
-    val rotate = style == TurnStyle.Flip && !double
     fun offsetOf(): Float = ((index - pagerState.currentPage) - pagerState.currentPageOffsetFraction).coerceIn(-1f, 1f)
     return this
-        .zIndex(
-            offsetOf().let { o ->
-                // Rotate: the page turning away on top, then the current one, then the next.
-                // Slide: the incoming page over the current one, which sits over the previous.
-                if (rotate) (if (o < 0f) 2f else 1f - o) else (if (o > 0f) 2f else 1f + o)
-            }
-        )
+        // The incoming page over the current one, which sits over the previous.
+        .zIndex(offsetOf().let { o -> if (o > 0f) 2f else 1f + o })
         .graphicsLayer {
             val o = offsetOf()
-            val dir = if (rtl) -1f else 1f
-            // Undo the pager's own sliding so we control where the page sits.
-            val visual = o * size.width * dir
-            cameraDistance = 14f * density * 160f
-            if (rotate) {
-                translationX = -visual
-                if (o < 0f) {
-                    transformOrigin = TransformOrigin(if (rtl) 1f else 0f, 0.5f)
-                    rotationY = o * 180f * dir
-                    alpha = if (abs(o) < 0.5f) 1f else 0f
-                }
-            } else if (o < 0f) {
-                translationX = -visual
+            if (o < 0f) {
+                // Undo the pager's own sliding, so the page under the new one stays where it was.
+                translationX = -o * size.width * (if (rtl) -1f else 1f)
                 val t = abs(o)
                 scaleX = 1f - 0.06f * t
                 scaleY = 1f - 0.06f * t
@@ -155,32 +128,18 @@ private fun Modifier.turnEffect(
         .drawWithContent {
             drawContent()
             val o = offsetOf()
-            if (o == 0f) return@drawWithContent
-            if (rotate) {
-                if (o < 0f) {
-                    val t = (abs(o) * 2f).coerceAtMost(1f)
-                    drawRect(
-                        Brush.horizontalGradient(
-                            if (rtl) listOf(Color.Black.copy(alpha = 0.05f * t), Color.Black.copy(alpha = 0.45f * t))
-                            else listOf(Color.Black.copy(alpha = 0.45f * t), Color.Black.copy(alpha = 0.05f * t))
-                        )
-                    )
-                } else {
-                    drawRect(Color.Black.copy(alpha = 0.4f * o))
-                }
-            } else if (o > 0f) {
-                val w = 48f
-                val left = if (rtl) size.width else -w
-                val shade = Color.Black.copy(alpha = 0.35f * (1f - o))
-                drawRect(
-                    Brush.horizontalGradient(
-                        if (rtl) listOf(shade, Color.Transparent) else listOf(Color.Transparent, shade),
-                        startX = left,
-                        endX = left + w,
-                    ),
-                    topLeft = Offset(left, 0f),
-                    size = Size(w, size.height),
-                )
-            }
+            if (o <= 0f) return@drawWithContent
+            val w = 48f
+            val left = if (rtl) size.width else -w
+            val shade = Color.Black.copy(alpha = 0.35f * (1f - o))
+            drawRect(
+                Brush.horizontalGradient(
+                    if (rtl) listOf(shade, Color.Transparent) else listOf(Color.Transparent, shade),
+                    startX = left,
+                    endX = left + w,
+                ),
+                topLeft = Offset(left, 0f),
+                size = Size(w, size.height),
+            )
         }
 }

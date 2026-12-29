@@ -27,8 +27,8 @@ class BookmarkStore private constructor(private val file: File) {
         }
     }
 
-    private fun load(): MutableMap<String, Entry> = runCatching {
-        val o = JSONObject(file.readText())
+    private fun load(): MutableMap<String, Entry> = SafeFile.read(file) {
+        val o = JSONObject(it)
         val out = mutableMapOf<String, Entry>()
         o.keys().forEach { k ->
             val e = o.getJSONObject(k)
@@ -36,12 +36,12 @@ class BookmarkStore private constructor(private val file: File) {
             out[k] = Entry((0 until arr.length()).map { arr.getInt(it) }.toSet(), e.optLong("t"))
         }
         out
-    }.getOrDefault(mutableMapOf())
+    } ?: mutableMapOf()
 
     private fun save() {
         val o = JSONObject()
         map.forEach { (k, v) -> o.put(k, JSONObject().put("pages", JSONArray(v.pages.sorted())).put("t", v.updated)) }
-        runCatching { file.writeText(o.toString()) }
+        SafeFile.write(file, o.toString())
     }
 
     companion object {

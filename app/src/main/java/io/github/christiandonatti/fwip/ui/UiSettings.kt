@@ -40,20 +40,6 @@ enum class CoverCorners(@StringRes private val labelRes: Int, val factor: Float)
     val label: String get() = str(labelRes)
 }
 
-/** How finished comics are marked on their cover. */
-enum class ReadMark(@StringRes private val labelRes: Int) {
-    Badge(R.string.read_mark_badge), Ribbon(R.string.read_mark_ribbon), Faded(R.string.read_mark_faded);
-
-    val label: String get() = str(labelRes)
-}
-
-/** How a comic being read shows its progress on the cover. */
-enum class ProgressStyle(@StringRes private val labelRes: Int) {
-    Bar(R.string.progress_bar), Ring(R.string.progress_ring), Percent(R.string.progress_percent), None(R.string.progress_none);
-
-    val label: String get() = str(labelRes)
-}
-
 enum class CarouselStyle(@StringRes private val labelRes: Int, @StringRes private val descRes: Int) {
     Flat(R.string.carousel_flat, R.string.carousel_flat_desc),
     Tilt(R.string.carousel_tilt, R.string.carousel_tilt_desc),
@@ -92,18 +78,19 @@ class UiSettings private constructor(context: Context) {
         private set
     var corners by mutableStateOf(enumPref("corners", CoverCorners.Rounded))
         private set
-    var coverShadow by mutableStateOf(prefs.getBoolean("coverShadow", true))
-        private set
     var coverTitles by mutableStateOf(prefs.getBoolean("coverTitles", true))
-        private set
-    var readMark by mutableStateOf(enumPref("readMark", ReadMark.Badge))
         private set
     var showCarousel by mutableStateOf(prefs.getBoolean("showCarousel", true))
         private set
-    var progressStyle by mutableStateOf(enumPref("progressStyle", ProgressStyle.Bar))
-        private set
     /** Comics in the library as a compact list instead of a grid of covers. */
     var libraryList by mutableStateOf(prefs.getBoolean("libraryList", false))
+        private set
+    /** How the library was left: what it is seen by, what it shows and in what order. */
+    internal var libraryView by mutableStateOf(enumPref("libraryView", LibraryView.Issues))
+        private set
+    internal var libraryShow by mutableStateOf(enumPref("libraryShow", Filter.All))
+        private set
+    var librarySort by mutableStateOf(enumPref("librarySort", io.github.christiandonatti.fwip.data.SortOrder.Title))
         private set
     /** The tab the app opens on: Home, Library, Collections or Servers. */
     var startTab by mutableStateOf(prefs.getString("startTab", "Home") ?: "Home")
@@ -194,11 +181,11 @@ class UiSettings private constructor(context: Context) {
     fun updateTitleFont(value: TitleFont) { titleFont = value; prefs.edit().putString("titleFont", value.name).apply() }
     fun updateBackdrop(value: Backdrop) { backdrop = value; prefs.edit().putString("backdrop", value.name).apply() }
     fun updateCorners(value: CoverCorners) { corners = value; prefs.edit().putString("corners", value.name).apply() }
-    fun updateCoverShadow(value: Boolean) { coverShadow = value; prefs.edit().putBoolean("coverShadow", value).apply() }
     fun updateCoverTitles(value: Boolean) { coverTitles = value; prefs.edit().putBoolean("coverTitles", value).apply() }
-    fun updateReadMark(value: ReadMark) { readMark = value; prefs.edit().putString("readMark", value.name).apply() }
-    fun updateProgressStyle(value: ProgressStyle) { progressStyle = value; prefs.edit().putString("progressStyle", value.name).apply() }
     fun updateLibraryList(value: Boolean) { libraryList = value; prefs.edit().putBoolean("libraryList", value).apply() }
+    internal fun updateLibraryView(value: LibraryView) { libraryView = value; prefs.edit().putString("libraryView", value.name).apply() }
+    internal fun updateLibraryShow(value: Filter) { libraryShow = value; prefs.edit().putString("libraryShow", value.name).apply() }
+    fun updateLibrarySort(value: io.github.christiandonatti.fwip.data.SortOrder) { librarySort = value; prefs.edit().putString("librarySort", value.name).apply() }
     fun updateGoals(comics: Int, books: Int) {
         goalComics = comics; goalBooks = books
         prefs.edit().putInt("goalComics", comics).putInt("goalBooks", books).apply()
@@ -284,10 +271,7 @@ class UiSettings private constructor(context: Context) {
         updateAccent(0)
         updateBackdrop(Backdrop.Glow)
         updateCorners(CoverCorners.Rounded)
-        updateCoverShadow(true)
         updateCoverTitles(true)
-        updateReadMark(ReadMark.Badge)
-        updateProgressStyle(ProgressStyle.Bar)
         updateLibraryList(false)
         updateShowCarousel(true)
         updateCarousel(CarouselStyle.Flat)

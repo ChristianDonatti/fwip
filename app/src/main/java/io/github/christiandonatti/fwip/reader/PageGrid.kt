@@ -136,7 +136,7 @@ internal fun PageGrid(
     Column(
         Modifier
             .fillMaxSize()
-            .background(Color(0xF70B0C10))
+            .background(FwipColors.ReaderPane)
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
@@ -241,7 +241,7 @@ internal fun ScrubPreview(pages: List<Int>, cache: PageCache, rtl: Boolean) {
     Column(
         Modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xF2121318))
+            .background(FwipColors.ReaderBar)
             .border(1.dp, FwipColors.Stroke, RoundedCornerShape(18.dp))
             .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -272,7 +272,7 @@ private fun ScrubPage(page: Int, cache: PageCache) {
             .height(170.dp)
             .aspectRatio(2f / 3f)
             .clip(RoundedCornerShape(6.dp))
-            .background(Color.White.copy(alpha = 0.06f)),
+            .background(FwipColors.Text.copy(alpha = 0.06f)),
         contentAlignment = Alignment.Center,
     ) {
         val b = bitmap
@@ -291,7 +291,7 @@ internal fun StripThumb(pages: List<Int>, cache: PageCache, rtl: Boolean, modifi
     val bitmap by produceState<Bitmap?>(cache.peek(page, STRIP_W, STRIP_H), page) {
         if (value == null) value = cache.get(page, STRIP_W, STRIP_H)
     }
-    Box(modifier.background(Color.White.copy(alpha = 0.06f))) {
+    Box(modifier.background(FwipColors.Text.copy(alpha = 0.06f))) {
         bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
 }
@@ -320,7 +320,7 @@ fun PagePickerDialog(comic: io.github.christiandonatti.fwip.data.Comic, title: S
                 .fillMaxSize()
                 .padding(16.dp)
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFF16171E))
+                .background(FwipColors.Panel)
                 .border(1.dp, FwipColors.Stroke, RoundedCornerShape(28.dp)),
         ) {
             Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {

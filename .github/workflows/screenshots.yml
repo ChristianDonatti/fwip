@@ -3,7 +3,7 @@ name: Screenshots
 # Runs when a commit message contains [screenshots]; commits the pictures back to docs/ and fastlane/.
 on:
   push:
-    branches: [main, ux]
+    branches: [main, ux, claude/project-thread-yeacpa]
 
 permissions:
   contents: write

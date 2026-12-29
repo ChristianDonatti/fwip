@@ -123,7 +123,7 @@ fun ServersTab(
 
     LazyVerticalGrid(
         columns = GridCells.Adaptive(if (wide) 320.dp else 260.dp),
-        contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = if (wide) 32.dp else 110.dp),
+        contentPadding = PaddingValues(start = gutter, end = gutter, top = 4.dp, bottom = listBottom(wide)),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

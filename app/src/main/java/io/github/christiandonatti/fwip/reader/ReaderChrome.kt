@@ -152,7 +152,7 @@ internal fun GuideBar(
             .fillMaxWidth()
             .height(64.dp)
             .clip(CircleShape)
-            .background(Color(0xE6121318))
+            .background(FwipColors.ReaderBar)
             .border(1.dp, FwipColors.Stroke, CircleShape)
             .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -187,6 +187,8 @@ internal fun GuideBar(
 @Composable
 internal fun GuideSpotlight(target: androidx.compose.ui.geometry.Rect?, alpha: Float, panel: Boolean) {
     if (target == null || alpha <= 0f) return
+    // On e-ink the rest of the page goes white, like blank paper, instead of dark.
+    val veil = if (FwipColors.isLight) Color.White else Color(0xFF0B0C10)
     Canvas(Modifier.fillMaxSize()) {
         val pad = if (panel) 2.dp.toPx() else 10.dp.toPx()
         val r = target.inflate(pad)
@@ -200,7 +202,7 @@ internal fun GuideSpotlight(target: androidx.compose.ui.geometry.Rect?, alpha: F
         val mask = androidx.compose.ui.graphics.Path().apply {
             op(full, hole, androidx.compose.ui.graphics.PathOperation.Difference)
         }
-        drawPath(mask, Color(0xFF0B0C10).copy(alpha = (if (panel) 0.9f else 0.62f) * alpha))
+        drawPath(mask, veil.copy(alpha = (if (panel) 0.9f else 0.62f) * alpha))
         if (!panel) {
             drawRoundRect(
                 FwipColors.Amber.copy(alpha = 0.9f * alpha),
@@ -253,15 +255,23 @@ internal fun ReaderChrome(
                     .fillMaxWidth()
                     .height(60.dp)
                     .clip(CircleShape)
-                    .background(Color(0xD9121318))
+                    .background(FwipColors.ReaderBar)
                     .border(1.dp, FwipColors.Stroke, CircleShape)
                     .padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircleIconButton(Icons.Filled.ArrowBack, str(R.string.back_to_library), onBack, size = 44.dp)
-                Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(pageLabel, style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
+                Column(Modifier.weight(1f).padding(horizontal = if (roomy) 12.dp else 8.dp)) {
+                    // On a phone the buttons leave little room: the name takes two lines, so its number
+                    // is not cut, and the page is already told in the bar below.
+                    val pageBelow = spreadCount > 1 && guide == null
+                    Text(
+                        title,
+                        style = if (roomy) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelMedium,
+                        maxLines = if (roomy || !pageBelow) 1 else 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (roomy || !pageBelow) Text(pageLabel, style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted, maxLines = 1)
                 }
                 DrawnIconButton(str(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark), onBookmark, on = bookmarked) {
                     BookmarkIcon(it, filled = bookmarked)
@@ -293,7 +303,7 @@ internal fun ReaderChrome(
                     .fillMaxWidth()
                     .height(if (film) 92.dp else 64.dp)
                     .clip(barShape)
-                    .background(Color(0xE6121318))
+                    .background(FwipColors.ReaderBar)
                     .border(1.dp, FwipColors.Stroke, barShape)
                     .padding(start = 8.dp, end = if (film) 16.dp else 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -420,7 +430,7 @@ private fun FilmScrubber(
                     .size(lensW, 74.dp)
                     .shadow(8.dp, RoundedCornerShape(7.dp))
                     .clip(RoundedCornerShape(7.dp))
-                    .background(Color(0xFF1E1F27))
+                    .background(FwipColors.PanelHigh)
                     .border(2.dp, FwipColors.Amber, RoundedCornerShape(7.dp)),
             ) {
                 thumb(toIndex(fraction), Modifier.fillMaxSize())
@@ -490,7 +500,7 @@ private fun PageScrubber(
                 .fillMaxWidth()
                 .height(4.dp)
                 .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.16f))
+                .background(FwipColors.Text.copy(alpha = 0.16f))
         )
         Box(
             Modifier
@@ -573,7 +583,7 @@ internal fun TapZonePreview(zones: TapZones, rtl: Boolean) {
                     .background(
                         when (move) {
                             1 -> FwipColors.Amber.copy(alpha = 0.22f)
-                            -1 -> Color.White.copy(alpha = 0.08f)
+                            -1 -> FwipColors.Text.copy(alpha = 0.08f)
                             else -> Color.Transparent
                         }
                     ),
@@ -690,7 +700,7 @@ internal fun EndCard(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B0C10).copy(alpha = veil))
+            .background((if (FwipColors.isLight) FwipColors.Ink else Color(0xFF0B0C10)).copy(alpha = veil))
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
@@ -753,7 +763,7 @@ internal fun EndCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 io.github.christiandonatti.fwip.ui.PillButton(
-                    if (next.progress?.started == true && next.progress.finished.not()) str(R.string.continue_next) else str(R.string.read_next),
+                    if (next.progress?.inProgress == true) str(R.string.continue_next) else str(R.string.read_next),
                     onNext,
                     style = io.github.christiandonatti.fwip.ui.PillStyle.Amber,
                     modifier = Modifier.fillMaxWidth(),
@@ -771,19 +781,6 @@ internal fun EndCard(
                 color = FwipColors.TextMuted,
             )
         }
-    }
-}
-
-/** Background behind the pages, spine shadow and paper texture; also shown in Appearance. */
-@Composable
-internal fun ReaderLookSettings(settings: ReaderSettings) {
-    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Choice(str(R.string.reader_ground), ReaderGround.entries, settings.ground, { it.label }, settings::updateGround, key = "ground")
-        LevelSlider(str(R.string.spine_shadow), settings.spineShadow, 0f..1f, settings::updateSpineShadow, hint = str(R.string.spine_shadow_hint), key = "spine")
-        Toggle(str(R.string.paper_texture), str(R.string.paper_texture_hint), settings.paperTexture, settings::updatePaperTexture, key = "texture")
-        Choice(str(R.string.turn_speed), TurnSpeed.entries, settings.turnSpeed, { it.label }, settings::updateTurnSpeed, key = "speed")
-        LevelSlider(str(R.string.turn_lift), settings.turnLift, 0f..1f, settings::updateTurnLift, hint = str(R.string.turn_lift_hint), key = "lift")
-        LevelSlider(str(R.string.fold_shade), settings.foldShade, 0f..1f, settings::updateFoldShade, hint = str(R.string.fold_shade_hint), key = "fold")
     }
 }
 

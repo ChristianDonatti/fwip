@@ -25,6 +25,10 @@ data class PageFilters(
     val ink: InkLook = InkLook.Off,
     /** On a real e-ink screen: stronger colour for colour e-ink, or pure grey for black and white pages. */
     val eink: io.github.christiandonatti.fwip.ui.EReader.Pages = io.github.christiandonatti.fwip.ui.EReader.Pages.Off,
+    /** How strong colour pages come out on colour e-ink. */
+    val einkBoost: io.github.christiandonatti.fwip.ui.EReader.Boost = io.github.christiandonatti.fwip.ui.EReader.Boost.Normal,
+    /** Grey pages in the screen's 16 greys, dotted so shading has no bands. */
+    val einkDither: Boolean = false,
 ) {
     val active: Boolean get() = color || denoise || sharp != Sharpness.Off || ink != InkLook.Off ||
         eink != io.github.christiandonatti.fwip.ui.EReader.Pages.Off
@@ -50,7 +54,7 @@ data class PageFilters(
         if (denoise) smooth(px, w, h)
         if (sharp != Sharpness.Off) sharpen(px, w, h, sharp.amount)
         if (ink != InkLook.Off) inkScreen(px, w, ink == InkLook.Color)
-        if (eink != io.github.christiandonatti.fwip.ui.EReader.Pages.Off) forEink(px, eink)
+        if (eink != io.github.christiandonatti.fwip.ui.EReader.Pages.Off) forEink(px, w, h, eink, einkBoost, einkDither)
     }
 
     companion object {
@@ -116,7 +120,12 @@ data class PageFilters(
          * colour and contrast. Black and white pages go out as pure grey, which the screen shows
          * at full sharpness, with the paper made white and the ink black.
          */
-        internal fun forEink(px: IntArray, mode: io.github.christiandonatti.fwip.ui.EReader.Pages) {
+        internal fun forEink(
+            px: IntArray, w: Int, h: Int,
+            mode: io.github.christiandonatti.fwip.ui.EReader.Pages,
+            boost: io.github.christiandonatti.fwip.ui.EReader.Boost = io.github.christiandonatti.fwip.ui.EReader.Boost.Normal,
+            dither: Boolean = false,
+        ) {
             val grey = when (mode) {
                 io.github.christiandonatti.fwip.ui.EReader.Pages.Grey -> true
                 io.github.christiandonatti.fwip.ui.EReader.Pages.Color -> false
@@ -143,20 +152,53 @@ data class PageFilters(
                     val l = lut[(((p shr 16) and 0xff) * 77 + ((p shr 8) and 0xff) * 150 + (p and 0xff) * 29) shr 8]
                     px[k] = (p and 0xff000000.toInt()) or (l shl 16) or (l shl 8) or l
                 }
+                if (dither) sixteenGreys(px, w, h)
             } else {
-                // Saturation up by 70%, contrast up a little around the middle.
-                val sat = 1.7f
-                val con = 1.08f
+                // Colour e-ink lays a colour filter over grey ink: colours come out pale and the
+                // page darker. Saturation up, contrast up a little, and the midtones lifted.
+                val sat = boost.saturation
+                val con = boost.contrast
+                val lift = IntArray(256) { v -> (Math.pow(v / 255.0, boost.lift.toDouble()) * 255).toInt().coerceIn(0, 255) }
                 for (k in px.indices) {
                     val p = px[k]
                     val r = (p shr 16) and 0xff; val g = (p shr 8) and 0xff; val b = p and 0xff
                     val lum = (r * 77 + g * 150 + b * 29) shr 8
                     fun ch(c: Int): Int {
                         val s = lum + (c - lum) * sat
-                        return ((s - 128f) * con + 128f).toInt().coerceIn(0, 255)
+                        return lift[((s - 128f) * con + 128f).toInt().coerceIn(0, 255)]
                     }
                     px[k] = (p and 0xff000000.toInt()) or (ch(r) shl 16) or (ch(g) shl 8) or ch(b)
                 }
+            }
+        }
+
+        /**
+         * A grey page in the 16 greys an e-ink screen can show (0, 17, 34 ... 255), with the
+         * rounding spread to the neighbours (Floyd-Steinberg). Left to the screen, shading falls
+         * into flat bands; dotted like this it stays smooth, as in print. Pure white and pure
+         * black stay clean, so text and line art are not speckled.
+         */
+        internal fun sixteenGreys(px: IntArray, w: Int, h: Int) {
+            var cur = IntArray(w + 2)
+            var next = IntArray(w + 2)
+            for (y in 0 until h) {
+                val row = y * w
+                for (x in 0 until w) {
+                    val p = px[row + x]
+                    val g = p and 0xff
+                    if (g == 0 || g == 255) continue
+                    val v = g * 16 + cur[x + 1]
+                    val want = v.coerceIn(0, 255 * 16)
+                    val q = ((want + 8 * 17) / (17 * 16)).coerceIn(0, 15) * 17
+                    val err = want - q * 16
+                    px[row + x] = (p and 0xff000000.toInt()) or (q shl 16) or (q shl 8) or q
+                    cur[x + 2] += err * 7 / 16
+                    next[x] += err * 3 / 16
+                    next[x + 1] += err * 5 / 16
+                    next[x + 2] += err / 16
+                }
+                val t = cur; cur = next; next = t
+                java.util.Arrays.fill(next, 0)
             }
         }
 

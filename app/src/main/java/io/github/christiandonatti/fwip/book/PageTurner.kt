@@ -21,7 +21,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import io.github.christiandonatti.fwip.reader.CurlTurn
-import io.github.christiandonatti.fwip.reader.ReaderLook
+import io.github.christiandonatti.fwip.reader.TURN_LIFT
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -160,9 +160,9 @@ class PageTurner(private val scope: CoroutineScope) {
         arrive(capture())
         onTurned()
         try {
-            val lift = t.leaf.height * ReaderLook.lift
+            val lift = t.leaf.height * TURN_LIFT
             val anim = Animatable(if (forward) 0f else 1f)
-            anim.animateTo(if (forward) 1f else 0f, tween((560 * ReaderLook.speed).toInt(), easing = FastOutSlowInEasing)) {
+            anim.animateTo(if (forward) 1f else 0f, tween(560, easing = FastOutSlowInEasing)) {
                 val x = t.corner.x + (t.end.x - t.corner.x) * value
                 t.point = Offset(x, t.corner.y - lift * sin(PI * value).toFloat())
             }
@@ -249,7 +249,7 @@ class PageTurner(private val scope: CoroutineScope) {
             val distance = (target - t.point).getDistance()
             Animatable(t.point, Offset.VectorConverter).animateTo(
                 target,
-                tween(((180 + distance / pageRect.width.coerceAtLeast(1f) * 260).coerceIn(180f, 420f) * ReaderLook.speed).toInt(), easing = FastOutSlowInEasing),
+                tween((180 + distance / pageRect.width.coerceAtLeast(1f) * 260).coerceIn(180f, 420f).toInt(), easing = FastOutSlowInEasing),
             ) { t.point = value }
             // Put back: the navigator already moved, so it moves back while the picture still covers it.
             if (!complete) step(!fwd)

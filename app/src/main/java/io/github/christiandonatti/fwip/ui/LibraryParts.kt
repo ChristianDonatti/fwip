@@ -106,7 +106,7 @@ fun CoverTile(
     val selecting = selection?.active == true
     val selected = selection?.contains(item.comic.id) == true
     val ui = UiSettings.get(androidx.compose.ui.platform.LocalContext.current)
-    val finished = item.progress?.finished == true
+    val finished = item.progress?.finished == true && !item.progress.rereading
     Column(
         modifier.combinedClickable(
             role = Role.Button,
@@ -123,29 +123,12 @@ fun CoverTile(
                 Modifier
                     .fillMaxWidth()
                     .aspectRatio(2f / 3f)
-                    .coverShadow(10.dp, 16.dp)
-                    .graphicsLayer { alpha = if (finished && ui.readMark == ReadMark.Faded) 0.4f else 1f },
+                    .coverShadow(10.dp, 16.dp),
                 corner = 16.dp,
                 titleSize = if (wide) 22 else 15,
                 track = true,
             )
-            if (finished && ui.readMark == ReadMark.Ribbon) {
-                Box(Modifier.matchParentSize().clip(RoundedCornerShape(coverCorner(16.dp)))) {
-                    Box(
-                        Modifier
-                            .align(Alignment.TopEnd)
-                            .offset(x = 30.dp, y = 16.dp)
-                            .rotate(45f)
-                            .width(120.dp)
-                            .background(FwipColors.Amber)
-                            .padding(vertical = 3.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(str(R.string.read_ribbon), style = MaterialTheme.typography.labelSmall, color = FwipColors.AmberInk, maxLines = 1)
-                    }
-                }
-            }
-            if (finished && ui.readMark == ReadMark.Badge) {
+            if (finished && !selecting) {
                 Box(
                     Modifier
                         .align(Alignment.TopEnd)
@@ -158,7 +141,6 @@ fun CoverTile(
                     Icon(Icons.Filled.Check, str(R.string.read_badge), tint = FwipColors.AmberInk, modifier = Modifier.size(16.dp))
                 }
             }
-            if (!selecting) CoverProgress(item, ui.progressStyle)
             if (item.isNew && !selecting) {
                 Box(
                     Modifier
@@ -195,45 +177,9 @@ fun CoverTile(
         }
         if (ui.coverTitles) Text(item.title, style = MaterialTheme.typography.labelMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val p = item.progress
-        if (p != null && p.started && !p.finished && ui.progressStyle == ProgressStyle.Bar) {
+        if (p != null && p.inProgress) {
             ProgressBar(p.fraction, item.glowColor(), Modifier.fillMaxWidth())
         }
-    }
-}
-
-/** Progress drawn over the cover itself, for the ring and percentage styles. */
-@Composable
-internal fun androidx.compose.foundation.layout.BoxScope.CoverProgress(item: LibraryItem, style: ProgressStyle) {
-    val p = item.progress ?: return
-    if (!p.started || p.finished) return
-    when (style) {
-        ProgressStyle.Ring -> Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(8.dp)
-                .size(30.dp)
-                .clip(CircleShape)
-                .background(Color.Black.copy(alpha = 0.55f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            val color = item.glowColor()
-            Canvas(Modifier.size(22.dp)) {
-                val stroke = 3.dp.toPx()
-                drawArc(Color.White.copy(alpha = 0.25f), 0f, 360f, false, style = Stroke(stroke))
-                drawArc(color, -90f, 360f * p.fraction, false, style = Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-            }
-        }
-        ProgressStyle.Percent -> Box(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(8.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.Black.copy(alpha = 0.6f))
-                .padding(horizontal = 7.dp, vertical = 3.dp),
-        ) {
-            Text("${(p.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = Color.White)
-        }
-        else -> {}
     }
 }
 
@@ -285,7 +231,7 @@ fun ComicRow(
             ).ifEmpty { listOf(item.comic.folder) }
             Text(bits.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
             when {
-                p?.finished == true -> Text(str(R.string.smart_read), style = MaterialTheme.typography.labelSmall, color = FwipColors.Amber)
+                p?.finished == true && !p.rereading -> Text(str(R.string.smart_read), style = MaterialTheme.typography.labelSmall, color = FwipColors.Amber)
                 p != null && p.started -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ProgressBar(p.fraction, item.glowColor(), Modifier.weight(1f))
                     Text("${(p.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = FwipColors.TextSoft)
@@ -387,7 +333,7 @@ fun ShelfCard(
     items: List<LibraryItem>,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    subtitle: String = countLabel(items.size),
+    subtitle: String = countLabel(items),
     shelf: io.github.christiandonatti.fwip.data.Shelf? = null,
 ) {
     val tint = shelf?.let(ShelfLooks::color)
@@ -430,9 +376,10 @@ fun ShelfCard(
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted, maxLines = 1)
         }
         // How far into the series: whole issues read, plus the part of the one being read.
-        if (shelf is io.github.christiandonatti.fwip.data.Shelf.Series && items.size > 1) {
+        if (shelf is io.github.christiandonatti.fwip.data.Shelf.Series) {
             val done = items.sumOf { i -> (if (i.progress?.finished == true) 1f else i.progress?.fraction ?: 0f).toDouble() }.toFloat() / items.size
-            if (done > 0f) SeriesProgressBar(done, tint ?: FwipColors.Amber)
+            // Nothing read yet keeps the bar's place, so every card in a row has the same height.
+            if (done > 0f && items.size > 1) SeriesProgressBar(done, tint ?: FwipColors.Amber) else Spacer(Modifier.height(4.dp))
         }
     }
 }
@@ -495,7 +442,18 @@ fun CoverFan(items: List<LibraryItem>, modifier: Modifier = Modifier) {
     }
 }
 
-fun countLabel(n: Int): String = if (n == 1) str(R.string.one_item) else str(R.string.n_items, n)
+/** "12 issues", "3 books", or "15 items" when a shelf has both; with how many are read, if any. */
+fun countLabel(list: List<LibraryItem>, withRead: Boolean = true): String {
+    val n = list.size
+    val books = list.count { it.isBook }
+    val count = when {
+        n > 0 && books == n -> if (n == 1) str(R.string.one_book) else str(R.string.n_books, n)
+        books == 0 -> if (n == 1) str(R.string.one_issue) else str(R.string.n_issues, n)
+        else -> str(R.string.n_items, n)
+    }
+    val read = list.count { it.progress?.finished == true }
+    return if (withRead && read > 0) str(R.string.count_read, count, read) else count
+}
 
 fun fileSizeLabel(bytes: Long): String = when {
     bytes <= 0 -> ""
@@ -641,7 +599,7 @@ private fun ItemDetailPage(
     val context = androidx.compose.ui.platform.LocalContext.current
     val p = item.progress
     val finished = p?.finished == true
-    val started = p?.started == true
+    val reading = p?.inProgress == true
     androidx.compose.foundation.layout.BoxWithConstraints(
         Modifier
             .fillMaxSize()
@@ -676,7 +634,7 @@ private fun ItemDetailPage(
         fun ReadButton() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PillButton(
-                    when { finished -> str(R.string.read_again); started -> str(R.string.continue_reading); else -> str(R.string.read) },
+                    when { reading -> str(R.string.continue_reading); finished -> str(R.string.read_again); else -> str(R.string.read) },
                     onOpen,
                     style = PillStyle.Amber,
                     height = 54.dp,
@@ -684,7 +642,7 @@ private fun ItemDetailPage(
                     leading = { Icon(Icons.Filled.PlayArrow, null) },
                 )
                 if (p != null && p.pageCount > 0) {
-                    if (started && !finished) ProgressBar(p.fraction, tint, Modifier.fillMaxWidth())
+                    if (reading) ProgressBar(p.fraction, tint, Modifier.fillMaxWidth())
                     Text(progressLine(item), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted)
                 }
             }
@@ -694,7 +652,7 @@ private fun ItemDetailPage(
         fun Actions() {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SheetButton(if (finished) str(R.string.mark_unread) else str(R.string.mark_read), onToggleRead, leading = { Icon(Icons.Filled.Check, null) })
-                if (started && !finished) SheetButton(str(R.string.reset_progress), onResetProgress, leading = { Icon(Icons.Filled.Refresh, null) })
+                if (reading) SheetButton(str(R.string.reset_progress), onResetProgress, leading = { Icon(Icons.Filled.Refresh, null) })
                 onDownload?.let { SheetButton(str(R.string.download_here), it, leading = { DownloadGlyph(LocalContentColor.current) }) }
                 onDownloadSeries?.let { SheetButton(str(R.string.download_series, seriesToDownload), it, leading = { DownloadGlyph(LocalContentColor.current) }) }
                 SheetButton(str(R.string.add_to_collection), onCollections, leading = { Icon(Icons.Filled.Add, null) })
@@ -704,7 +662,7 @@ private fun ItemDetailPage(
                         str(R.string.see_series, item.series.name),
                         onSeries,
                         leading = { StackIcon(LocalContentColor.current) },
-                        trailing = { Text(countLabel(seriesSize), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted) },
+                        trailing = { Text(if (seriesSize == 1) str(R.string.one_issue) else str(R.string.n_issues, seriesSize), style = MaterialTheme.typography.bodySmall, color = FwipColors.TextMuted) },
                     )
                 }
                 if (item.comic.remote == null) {

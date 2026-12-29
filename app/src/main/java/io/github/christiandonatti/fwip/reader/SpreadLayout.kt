@@ -22,6 +22,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -90,9 +92,10 @@ object SpreadLayout {
         h: Float,
         sizeOf: (Int) -> IntSize?,
         isWide: (Int) -> Boolean = { false },
+        fill: Boolean = false,
     ): List<PlacedPage> = slots(pages, double, isWide).map { (page, slot) ->
         val size = sizeOf(page) ?: DEFAULT_SIZE
-        val logical = fit(size, slot, w, h)
+        val logical = if (fill) fill(size, slot, w, h) else fit(size, slot, w, h)
         PlacedPage(page, slot, if (rtl) mirror(logical, w) else logical)
     }
 
@@ -112,6 +115,17 @@ object SpreadLayout {
             Slot.Full -> slotRect.left + (slotRect.width - rw) / 2f
         }
         return Rect(left, top, left + rw, top + rh)
+    }
+
+    /** As wide as its half of the screen (or all of it), starting at the top and maybe going on below it. */
+    fun fill(size: IntSize, slot: Slot, w: Float, h: Float): Rect {
+        val whole = fit(size, slot, w, h)
+        val slotW = if (slot == Slot.Full) w else w / 2f
+        val rh = slotW * size.height / size.width
+        // A page that already takes the width stays in the middle, as usual.
+        if (rh <= h) return whole
+        val left = if (slot == Slot.Right) w / 2f else 0f
+        return Rect(left, 0f, left + slotW, rh)
     }
 
     fun mirror(r: Rect, w: Float) = Rect(w - r.right, r.top, w - r.left, r.bottom)
@@ -158,6 +172,9 @@ fun SpreadView(
     decodeH: Int,
     modifier: Modifier = Modifier,
     isWide: (Int) -> Boolean = { false },
+    fill: Boolean = false,
+    /** How far the pages go on below the screen. */
+    onOverflow: (Float) -> Unit = {},
 ) {
     // A wide page in double mode gets the whole screen width to decode at.
     val wideAlone = double && pages.size == 1 && isWide(pages[0])
@@ -166,13 +183,15 @@ fun SpreadView(
         val density = LocalDensity.current
         val w = with(density) { maxWidth.toPx() }
         val h = with(density) { maxHeight.toPx() }
-        val placed = SpreadLayout.place(pages, double, rtl, w, h, bitmaps::sizeOf, isWide)
+        val placed = SpreadLayout.place(pages, double, rtl, w, h, bitmaps::sizeOf, isWide, fill)
+        SideEffect { onOverflow(if (bitmaps.sizeOf(pages.first()) == null) 0f else (placed.maxOf { it.rect.bottom } - h).coerceAtLeast(0f)) }
         placed.forEach { p ->
             val dpW = with(density) { p.rect.width.toDp() }
             val dpH = with(density) { p.rect.height.toDp() }
             Box(
                 Modifier
                     .offset { IntOffset(p.rect.left.roundToInt(), p.rect.top.roundToInt()) }
+                    .wrapContentSize(Alignment.TopStart, unbounded = true)
                     .size(dpW, dpH),
                 contentAlignment = Alignment.Center,
             ) {
@@ -215,7 +234,7 @@ fun SpreadView(
                 val bottom = placed.maxOf { it.rect.bottom }
                 drawRect(
                     Brush.horizontalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.44f * ReaderLook.spine), Color.Transparent),
+                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.22f), Color.Transparent),
                         startX = spine - sw,
                         endX = spine + sw,
                     ),

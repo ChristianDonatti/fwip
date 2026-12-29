@@ -40,7 +40,7 @@ class BookNotes private constructor(private val file: File) {
         private set
 
     private fun load() {
-        val o = runCatching { JSONObject(file.readText()) }.getOrNull() ?: return
+        val o = io.github.christiandonatti.fwip.data.SafeFile.read(file) { JSONObject(it) } ?: return
         lastLocator = o.optString("last").takeIf { it.isNotBlank() }
         positionsRead = o.optInt("posRead")
         msRead = o.optLong("msRead")
@@ -73,11 +73,7 @@ class BookNotes private constructor(private val file: File) {
                 }
             })
             .put("gone", JSONObject().apply { gone.forEach { (k, v) -> put(k, v) } })
-        runCatching {
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(o.toString())
-            tmp.renameTo(file)
-        }
+        io.github.christiandonatti.fwip.data.SafeFile.write(file, o.toString())
     }
 
     fun setLast(locator: String) { lastLocator = locator }

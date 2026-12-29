@@ -87,7 +87,7 @@ object NasUpload {
     fun setTarget(context: Context, uri: Uri?) {
         prefs(context).edit().putString("target", uri?.toString()).remove("error").apply()
         // A new folder starts from scratch: what was sent went somewhere else.
-        sentFile(context).delete()
+        SafeFile.delete(sentFile(context))
         if (uri == null) {
             WorkManager.getInstance(context).cancelUniqueWork(WORK)
             WorkManager.getInstance(context).cancelUniqueWork(PERIODIC)
@@ -124,13 +124,13 @@ object NasUpload {
         _status.update { if (it.running) it else it.copy(queued = true, rev = it.rev + 1) }
     }
 
-    private fun loadSent(context: Context): MutableSet<String> = runCatching {
-        val a = JSONArray(sentFile(context).readText())
-        (0 until a.length()).map { a.getString(it) }.toMutableSet()
-    }.getOrDefault(mutableSetOf())
+    private fun loadSent(context: Context): MutableSet<String> = SafeFile.read(sentFile(context)) {
+        val a = JSONArray(it)
+        (0 until a.length()).map { i -> a.getString(i) }.toMutableSet()
+    } ?: mutableSetOf()
 
     private fun saveSent(context: Context, set: Set<String>) {
-        runCatching { sentFile(context).writeText(JSONArray(set.toList()).toString()) }
+        SafeFile.write(sentFile(context), JSONArray(set.toList()).toString())
     }
 
     /** "Batman 001.cbz", or "Batman 001 (2).cbz" when a different file has that name. */

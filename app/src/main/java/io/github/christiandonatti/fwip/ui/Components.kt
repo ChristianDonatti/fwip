@@ -185,7 +185,7 @@ fun coverCorner(base: Dp): Dp = base * UiSettings.get(androidx.compose.ui.platfo
 @Composable
 fun Modifier.coverShadow(elevation: Dp, corner: Dp): Modifier {
     val ui = UiSettings.get(androidx.compose.ui.platform.LocalContext.current)
-    return if (ui.coverShadow) this.shadow(elevation, RoundedCornerShape(corner * ui.corners.factor)) else this
+    return if (!EReader.active) this.shadow(elevation, RoundedCornerShape(corner * ui.corners.factor)) else this
 }
 
 @Composable
